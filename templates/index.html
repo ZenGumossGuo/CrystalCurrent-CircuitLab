@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>莹川五号 · 电路分析系统</title>
+  <link rel="icon" href="data:,">
+  <script>
+    (function () {
+      var l = localStorage.getItem("lang") || "zh";
+      document.documentElement.lang = l;
+      document.documentElement.dir = (l === "ar") ? "rtl" : "ltr";
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+      svg: { fontCache: 'global' }
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+</head>
+<body data-version="{{ version }}">
+  <div id="app">
+    <header id="topbar">
+      <div class="brand">
+        <span class="logo">◇</span>
+        <span class="title" data-i18n="brand.title">莹川五号</span>
+        <span class="subtitle" data-i18n="brand.subtitle">电路分析系统</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-ai" class="topbar-btn" data-i18n="topbar.ai">AI 识别</button>
+
+        <button id="btn-theory" class="topbar-btn" data-i18n="topbar.theory">原理解释</button>
+        <button id="btn-help" class="topbar-btn" data-i18n="topbar.help">⌨ 键位说明</button>
+        <button id="btn-about" class="topbar-btn" data-i18n="topbar.about">关于</button>
+        <button id="btn-theme" class="topbar-btn" data-i18n-title="topbar.theme" title="浅色投影模式">☀</button>
+        <span class="lang-wrap">
+          <span class="lang-label" data-i18n="topbar.lang">语言</span>
+          <select id="lang-select" class="lang-select"></select>
+        </span>
+      </div>
+      <div class="status" id="status-line" data-i18n="status.ready">就绪</div>
+    </header>
+
+    <main id="layout">
+      <!-- 左栏：配置栏 -->
+      <aside id="left-panel">
+        <div id="library" class="panel-section">
+          <div class="section-head" data-i18n="library.head">元件库 / LIBRARY</div>
+          <div class="section-body" id="library-grid">
+            <button class="lib-btn" data-type="R"     data-i18n-title="lib.R.title" data-i18n="lib.R">R<span class="cap" data-i18n="lib.R">电阻</span></button>
+            <button class="lib-btn" data-type="R0"    data-i18n-title="lib.R0.title" data-i18n="lib.R0">R0<span class="cap" data-i18n="lib.R0">无极性电阻</span></button>
+            <button class="lib-btn" data-type="RV"    data-i18n-title="lib.RV.title" data-i18n="lib.RV">RV<span class="cap" data-i18n="lib.RV">可变电阻</span></button>
+            <button class="lib-btn" data-type="RV0"   data-i18n-title="lib.RV0.title" data-i18n="lib.RV0">RV0<span class="cap" data-i18n="lib.RV0">可变无极性电阻</span></button>
+            <button class="lib-btn" data-type="RP"    data-i18n-title="lib.RP.title" data-i18n="lib.RP">RP<span class="cap" data-i18n="lib.RP">三端电位器</span></button>
+            <button class="lib-btn" data-type="V"     data-i18n-title="lib.V.title" data-i18n="lib.V">V<span class="cap" data-i18n="lib.V">电压源</span></button>
+            <button class="lib-btn" data-type="I"     data-i18n-title="lib.I.title" data-i18n="lib.I">I<span class="cap" data-i18n="lib.I">电流源</span></button>
+            <button class="lib-btn" data-type="VCVS"  data-i18n-title="lib.VCVS.title" data-i18n="lib.VCVS">VCVS<span class="cap" data-i18n="lib.VCVS">压控压源</span></button>
+            <button class="lib-btn" data-type="VCCS"  data-i18n-title="lib.VCCS.title" data-i18n="lib.VCCS">VCCS<span class="cap" data-i18n="lib.VCCS">压控流源</span></button>
+            <button class="lib-btn" data-type="CCVS"  data-i18n-title="lib.CCVS.title" data-i18n="lib.CCVS">CCVS<span class="cap" data-i18n="lib.CCVS">流控压源</span></button>
+            <button class="lib-btn" data-type="CCCS"  data-i18n-title="lib.CCCS.title" data-i18n="lib.CCCS">CCCS<span class="cap" data-i18n="lib.CCCS">流控流源</span></button>
+            <button class="lib-btn" data-type="C"     data-i18n-title="lib.C.title" data-i18n="lib.C">C<span class="cap" data-i18n="lib.C">电容</span></button>
+            <button class="lib-btn" data-type="L"     data-i18n-title="lib.L.title" data-i18n="lib.L">L<span class="cap" data-i18n="lib.L">电感</span></button>
+            <button class="lib-btn oc" data-type="OC" data-i18n-title="lib.OC.title" data-i18n="lib.OC">OC<span class="cap" data-i18n="lib.OC">开路端口</span></button>
+            <button class="lib-btn gnd" data-type="GND" data-i18n-title="lib.GND.title" data-i18n="lib.GND">GND<span class="cap" data-i18n="lib.GND">接地</span></button>
+          </div>
+        </div>
+
+        <div id="settings" class="panel-section">
+          <div class="section-head" data-i18n="settings.head">设置区 / SETTINGS</div>
+          <div class="section-body" id="settings-body">
+            <div class="placeholder" data-i18n="settings.placeholder">点击布置区中的元件以设置参数</div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 中栏：布置栏 -->
+      <section id="canvas-panel">
+        <div id="canvas-toolbar">
+
+          <div class="tool-actions">
+            <button id="btn-undo" class="tool-btn" data-i18n-title="tool.undo.title" data-i18n="tool.undo">↶ 撤销</button>
+            <button id="btn-redo" class="tool-btn" data-i18n-title="tool.redo.title" data-i18n="tool.redo">↷ 重做</button>
+            <button id="btn-open" class="tool-btn" data-i18n-title="tool.open.title" data-i18n="tool.open">▤ 打开</button>
+            <button id="btn-save" class="tool-btn" data-i18n-title="tool.save.title" data-i18n="tool.save">▼ 保存</button>
+            <button id="btn-shot" class="tool-btn" data-i18n-title="tool.shot.title" data-i18n="tool.shot">◫ 截图</button>
+
+            <button id="btn-report-pdf" class="tool-btn" data-i18n-title="tool.report_pdf.title" data-i18n="tool.report_pdf">⎙ PDF</button>
+            <button id="btn-examples" class="tool-btn" data-i18n-title="tool.examples.title" data-i18n="tool.examples">▦ 示例</button>
+            <button id="btn-qr-import" class="tool-btn" data-i18n-title="tool.scan.title" data-i18n="tool.scan">▣ 扫码导入</button>
+            <button id="btn-node-labels" class="tool-btn active" data-i18n-title="tool.node_labels.title" data-i18n="tool.node_labels">⌖ 结点编号</button>
+            <button id="btn-node-mode" class="tool-btn" data-i18n-title="tool.node_query.title" data-i18n="tool.node_query">⌖ 结点查询</button>
+            <button id="btn-res" class="tool-btn" data-i18n-title="tool.equiv_res.title" data-i18n="tool.equiv_res">⌖ 等效电阻</button>
+            <button id="btn-theorem" class="tool-btn" data-i18n-title="tool.theorem.title" data-i18n="tool.theorem">◇ 电路定理</button>
+            <button id="btn-delete" class="tool-btn danger" data-i18n-title="tool.delete.title" data-i18n="tool.delete">✕ 删除</button>
+            <button id="btn-clear" class="tool-btn warn" data-i18n-title="tool.clear.title" data-i18n="tool.clear">⊘ 清空</button>
+          </div>
+        </div>
+        <canvas id="circuit-canvas"></canvas>
+        <div id="canvas-overlay"></div>
+      </section>
+
+      <!-- 右栏：结果栏 -->
+      <aside id="right-panel">
+        <div class="panel-section">
+          <div class="section-head" data-i18n="results.head">结果栏 / RESULTS</div>
+          <div class="section-body">
+            <div class="compute-row">
+              <button id="btn-compute" class="primary-btn" data-i18n="results.compute">▶ 计算</button>
+              <select id="solve-method" class="method-select">
+                <option value="mna" data-i18n="results.method.mna">MNA 节点法</option>
+                <option value="mesh" data-i18n="results.method.mesh">网孔电流法</option>
+              </select>
+            </div>
+            <div id="storage-note" class="warn-line" style="display:none;color:#ffce4a;margin:6px 0 0"></div>
+            <div id="stale-note" class="stale-note" style="display:none"></div>
+            <button id="btn-recompute" class="primary-btn" style="display:none;height:32px;margin-bottom:6px" data-i18n="stale.recompute">↻ 重新计算</button>
+            <div id="result-empty" class="result-empty">
+              <picture>
+                <source media="(max-width: 640px)" srcset="/static/img/mascot_empty_440.webp">
+                <img src="/static/img/mascot_empty.webp" alt="">
+              </picture>
+            </div>
+            <div id="result-summary" class="result-block">
+              <div class="placeholder" data-i18n="results.placeholder">按下「计算」对电路进行检测与求解</div>
+            </div>
+
+            <div id="results-extra" class="results-extra" hidden>
+            <div class="sub-head" data-i18n="results.steps_head">解题步骤 / SOLUTION STEPS</div>
+            <div id="result-steps" class="result-block">
+              <div class="placeholder" data-i18n="results.steps_placeholder">计算后显示步骤化求解过程</div>
+            </div>
+
+            <div class="sub-head" data-i18n="results.mesh_head">网孔电流 / MESH CURRENTS</div>
+            <div id="result-mesh" class="result-list"></div>
+
+            <div class="sub-head" data-i18n="results.nodes_head">结点电压 / NODE VOLTAGES</div>
+            <div id="result-nodes" class="result-list"></div>
+
+            <div class="sub-head" data-i18n="results.comps_head">元件物理量 / COMPONENT QUANTITIES</div>
+            <div id="result-comps" class="result-list"></div>
+
+            <div class="sub-head" data-i18n="results.ac_head">交流稳态 / AC STEADY STATE</div>
+            <div class="result-block">
+              <div class="scan-row">
+                <input id="ac-freq" class="scan-input" value="50" data-i18n-ph="ac.freq" placeholder="频率 f / Hz">
+                <span class="scan-dash">Hz</span>
+                <button id="btn-ac-run" class="primary-btn" data-i18n="ac.run">分析</button>
+              </div>
+              <div class="ac-src-head" data-i18n="ac.src_head">电源相位 / SOURCE PHASE</div>
+              <div id="ac-src-list" class="ac-src-list"></div>
+              <div id="result-ac" class="result-list">
+                <div class="placeholder" data-i18n="results.ac_placeholder">填写频率与各电源相位后点「分析」，得到幅值 / 相位 / 有效值与 P/Q/S</div>
+              </div>
+            </div>
+
+            <div class="sub-head" data-i18n="results.transient_head">一阶暂态 / TRANSIENT (1st ORDER)</div>
+            <div class="result-block">
+              <div class="scan-row">
+                <select id="trans-comp" class="method-select"></select>
+              </div>
+              <div class="scan-row">
+                <input id="trans-initial" class="scan-input" value="0" data-i18n-ph="tr.initial" placeholder="初始值 f(0+)">
+                <input id="trans-points" class="scan-input" value="121" data-i18n-ph="tr.points" placeholder="点数">
+                <button id="btn-transient-run" class="primary-btn" data-i18n="tr.run">分析</button>
+              </div>
+              <div id="result-transient" class="result-list">
+                <div class="placeholder" data-i18n="results.transient_placeholder">选择储能元件与初始值后点「分析」→ 三要素、时间常数与响应曲线</div>
+              </div>
+            </div>
+
+            <div class="sub-head" data-i18n="results.trg_head">通用暂态 / TRANSIENT (GENERAL)</div>
+            <div class="result-block">
+              <div class="scan-row">
+                <input id="trg-tend" class="scan-input" value="0.005" data-i18n-ph="trg.tend" placeholder="终止时间 t_end / s">
+                <input id="trg-points" class="scan-input" value="500" data-i18n-ph="trg.points" placeholder="点数">
+                <button id="btn-transient-gen-run" class="primary-btn" data-i18n="trg.run">分析</button>
+              </div>
+              <div class="query-line trg-ph"><span data-i18n="trg.initial">初始条件</span></div>
+              <div id="trg-initial-list" class="trg-init-list"></div>
+              <div class="query-line trg-ph">
+                <span data-i18n="trg.observables">观测量</span>
+                <button id="trg-obs-all" type="button" data-i18n="trg.select_all">全选</button>
+              </div>
+              <div id="trg-obs-list" class="trg-obs-list"></div>
+              <div id="result-transient-gen" class="result-list">
+                <div class="placeholder" data-i18n="results.trg_placeholder">选择初始条件与观测量后点「分析」→ 多曲线波形与关键点</div>
+              </div>
+            </div>
+
+            <div class="sub-head" data-i18n="results.scan_head">参数扫描 / PARAMETER SWEEP</div>
+            <div class="result-block">
+              <div class="scan-row">
+                <select id="scan-comp" class="method-select"></select>
+                <select id="scan-target" class="method-select"></select>
+              </div>
+              <div class="scan-row">
+                <input id="scan-from" class="scan-input" data-i18n-ph="scan.from" placeholder="起始值">
+                <span class="scan-dash">→</span>
+                <input id="scan-to" class="scan-input" data-i18n-ph="scan.to" placeholder="终止值">
+                <input id="scan-steps" class="scan-input" value="61" data-i18n-ph="scan.points" placeholder="点数">
+                <button id="btn-scan" class="primary-btn" data-i18n="scan.run">扫描</button>
+              </div>
+              <div id="scan-chart-wrap" class="scan-chart-wrap" style="display:none">
+                <svg id="scan-chart" viewBox="0 0 480 240" preserveAspectRatio="none"></svg>
+              </div>
+              <div id="scan-info" class="placeholder" data-i18n="scan.placeholder">选择元件与目标量后扫描，绘制参数曲线</div>
+            </div>
+
+            <div class="sub-head" data-i18n="results.targets_head">目标量 / TARGET QUANTITIES</div>
+            <div id="result-targets" class="result-list">
+              <div class="placeholder" data-i18n="results.targets_placeholder">将元件设为目标，选择目标物理量并命名后显示于此</div>
+            </div>
+
+            <div class="sub-head" data-i18n="results.query_head">结点查询 / NODE QUERY</div>
+            <div id="result-query" class="result-block">
+              <div class="placeholder" data-i18n="results.query_placeholder">启用「结点查询」后依次点击两个结点</div>
+            </div>
+
+            <div class="sub-head" data-i18n="results.res_head">等效电阻 / EQUIV. RESISTANCE</div>
+            <div id="result-res" class="result-block">
+              <div class="placeholder" data-i18n="results.res_placeholder">启用「等效电阻」后依次点击两个结点</div>
+            </div>
+
+            <div class="sub-head" data-i18n="results.theorem_head">电路定理 / THEOREMS</div>
+            <div class="result-block">
+              <div class="field" style="margin-bottom:8px">
+                <label data-i18n="theorem.rm_label">R_eq 方法</label>
+                <select id="theorem-req-method" class="method-select">
+                  <option value="auto" data-i18n="theorem.rm_auto">自动</option>
+                  <option value="series" data-i18n="theorem.rm_series">串并联/△-Y</option>
+                  <option value="external" data-i18n="theorem.rm_external">外加电源法</option>
+                  <option value="uoc_isc" data-i18n="theorem.rm_uocisc">开路短路法</option>
+                </select>
+              </div>
+              <div class="field" style="margin-bottom:8px">
+                <label data-i18n="theorem.sp_kind">化简类型</label>
+                <select id="theorem-sp-kind" class="method-select">
+                  <option value="R">R</option>
+                  <option value="C">C</option>
+                  <option value="L">L</option>
+                </select>
+              </div>
+              <div id="result-theorem" class="result-list">
+                <div class="placeholder" data-i18n="results.theorem_placeholder">启用「电路定理」后依次点击两个结点 A、B</div>
+              </div>
+            </div>
+
+            <div class="sub-head" data-i18n="results.varp_head">可变电阻最大功率 / VARIABLE LOAD</div>
+            <div class="result-block">
+              <div class="field" style="margin-bottom:8px">
+                <label data-i18n="theorem.var_label">可变负载</label>
+                <select id="var-load-select" class="method-select"></select>
+              </div>
+              <button id="btn-var-pmax" class="primary-btn" data-i18n="theorem.var_calc">求最大功率</button>
+              <div id="result-var-pmax" class="result-list">
+                <div class="placeholder" data-i18n="results.varp_placeholder">引入「可变电阻」或「可变无极性电阻」后，选择它并计算最大功率</div>
+              </div>
+            </div>
+
+            <div class="sub-head" data-i18n="results.param_head">反求结果 / SOLVE RESULT</div>
+            <div id="result-param" class="result-block">
+              <div id="param-result"><div class="placeholder" data-i18n="results.param_placeholder">在设置区勾选「设为反求模式」标记待求元件（红色），并填写已知条件后按「反求」</div></div>
+            </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <div id="calc-wait" class="calc-wait">
+    <img src="/static/img/mascot_calc.webp" alt="">
+    <div class="calc-wait-text" id="calc-wait-text"></div>
+  </div>
+
+  <div id="modal-overlay" class="modal-overlay" style="display:none">
+    <div id="modal-dialog" class="modal-dialog">
+      <div class="modal-head">
+        <span id="modal-title" data-i18n="modal.title">标题</span>
+        <button id="modal-close" class="modal-close">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script>window.__SCAN_SERVER_SIDE = true;</script>
+  <script src="/static/vendor/jsQR.js"></script>
+  <script src="/static/vendor/pako.min.js"></script>
+  <script src="/static/js/scan.js"></script>
+  <script src="/static/js/i18n.js"></script>
+  <script src="/static/js/i18n_theory.js"></script>
+  <script src="/static/js/i18n_ar.js"></script>
+  <script src="/static/js/expr.js"></script>
+  <script src="/static/js/canvas.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

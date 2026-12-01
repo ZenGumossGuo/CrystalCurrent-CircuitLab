@@ -1,0 +1,92 @@
+{
+  "version": "1.0",
+  "valid": [
+    { "expr": "10", "t": 0, "expect": 10 },
+    { "expr": "1+2*3", "t": 0, "expect": 7 },
+    { "expr": "2^3^2", "t": 0, "expect": 512 },
+    { "expr": "-3^2", "t": 0, "expect": -9 },
+    { "expr": "2^-3", "t": 0, "expect": 0.125 },
+    { "expr": "A*sin(2*pi*f*t)", "params": { "A": 2, "f": 50 }, "t": 0.005, "expect": 2 },
+    { "expr": "A*cos(2*pi*f*t)", "params": { "A": 5, "f": 50 }, "t": 0, "expect": 5 },
+    { "expr": "step(t-0.001)*10", "t": 0.001, "expect": 10 },
+    { "expr": "step(t-0.001)*10", "t": 0.0009, "expect": 0 },
+    { "expr": "5*pulse(0.001,0.002)", "t": 0.0015, "expect": 5 },
+    { "expr": "5*pulse(0.001,0.002)", "t": 0.002, "expect": 0 },
+    { "expr": "log(100)", "t": 0, "expect": 2 },
+    { "expr": "ln(e)", "t": 0, "expect": 1 },
+    { "expr": "sqrt(9)+abs(-2)", "t": 0, "expect": 5 },
+    { "expr": "pow(2,10)", "t": 0, "expect": 1024 },
+    { "expr": "exp(0)", "t": 0, "expect": 1 },
+    { "expr": "R*I", "params": { "R": 100, "I": 0.02 }, "t": 0.1, "expect": 2 },
+    { "expr": "atan(1)*4", "t": 0, "expect": 3.141592653589793 }
+  ],
+  "invalid": [
+    { "expr": "2t", "code": "E_EXPR_SYNTAX" },
+    { "expr": "", "code": "E_EXPR_SYNTAX" },
+    { "expr": "sin", "code": "E_EXPR_SYNTAX" },
+    { "expr": "__import__('os')", "code": "E_EXPR_FUNC" },
+    { "expr": "sin(1,2)", "code": "E_EXPR_FUNC" },
+    { "expr": "max(1,2)", "code": "E_EXPR_FUNC" },
+    { "expr": "x.y", "params": { "x": 1 }, "code": "E_EXPR_NODE" },
+    { "expr": "(1).real", "code": "E_EXPR_NODE" },
+    { "expr": "lambda: 1", "code": "E_EXPR_NODE" },
+    { "expr": "[1,2]", "code": "E_EXPR_NODE" },
+    { "expr": "t if 1 else 2", "code": "E_EXPR_NODE" },
+    { "expr": "x+1", "code": "E_EXPR_PARAM" },
+    { "expr": "1/0", "code": "E_EXPR_DIV0" },
+    { "expr": "ln(0)", "code": "E_EXPR_DOMAIN" },
+    { "expr": "sqrt(-1)", "code": "E_EXPR_DOMAIN" }
+  ],
+  "piecewise_valid": [
+    {
+      "pieces": [
+        { "t0": 0, "t1": 0.5, "expr": "0" },
+        { "t0": 0.5, "expr": "10" }
+      ],
+      "checks": [
+        { "t": 0, "expect": 0 },
+        { "t": 0.1, "expect": 0 },
+        { "t": 0.5, "expect": 10 },
+        { "t": 0.9, "expect": 10 }
+      ],
+      "breakpoints": [0.5]
+    },
+    {
+      "pieces": [
+        { "t0": 0, "t1": 0.001, "expr": "0" },
+        { "t0": 0.001, "t1": 0.002, "expr": "5" },
+        { "t0": 0.002, "expr": "0" }
+      ],
+      "checks": [
+        { "t": 0.0015, "expect": 5 },
+        { "t": 0.002, "expect": 0 }
+      ],
+      "breakpoints": [0.001, 0.002]
+    }
+  ],
+  "piecewise_invalid": [
+    { "pieces": [], "code": "E_EXPR_SEGMENT" },
+    { "pieces": [{ "t0": 1, "t1": 2, "expr": "1" }], "code": "E_EXPR_SEGMENT" },
+    {
+      "pieces": [
+        { "t0": 0, "t1": 1, "expr": "1" },
+        { "t0": 2, "expr": "2" }
+      ],
+      "code": "E_EXPR_SEGMENT"
+    },
+    {
+      "pieces": [
+        { "t0": 0, "t1": 0.5, "expr": "1" },
+        { "t0": 0.2, "expr": "2" }
+      ],
+      "code": "E_EXPR_SEGMENT"
+    },
+    {
+      "pieces": [
+        { "t0": 0, "expr": "1" },
+        { "t0": 0.1, "expr": "2" }
+      ],
+      "code": "E_EXPR_SEGMENT"
+    }
+  ]
+}

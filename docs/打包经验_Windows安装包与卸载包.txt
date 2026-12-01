@@ -1,0 +1,337 @@
+================================================================
+Windows 安装包 / 卸载包 打包经验
+莹川 CircuitLab（Flask + pywebview 版）
+记录日期：2026-11-18
+================================================================
+
+
+一、成品清单（dist 目录）
+----------------------------------------------------------------
+文件名                          大小        作用
+CircuitLab.exe                  30.9 MB     主程序：本地服务 + 独立窗口
+CircuitLabApiKey.exe            13.2 MB     APIKey 设置工具
+uninstall.exe                   13.2 MB     独立卸载程序
+CircuitLab-Setup-1.0.3.exe      69.8 MB     安装包（内嵌上面三个 exe）
+
+交付给用户只需要 Setup 一个文件，另外三个是安装包的解包内容。
+payload 目录是"喂给安装包的原料"，必须与 dist 里的 exe 完全一致。
+
+
+二、环境与依赖
+----------------------------------------------------------------
+Python            3.14.8（64 位）→ 打出的 exe 只能跑 64 位 Windows
+PyInstaller       6.22.3
+pywebview         6.2.1
+Flask             3.0.3
+waitress          3.0.2
+numpy             2.5.3
+pythonnet（clr）  运行 WebView2 需要
+WebView2 Runtime  目标机必须已安装（Win11 自带；Win10 多数已随 Edge 安装）
+
+没有使用 Inno Setup / NSIS：安装向导、卸载确认窗全部是 tkinter 自绘，
+好处是只需 Python 一套工具链，坏处是找不到系统级卸载框架的现成能力
+（如差异升级、安装包压缩率、数字签名校验提示）。
+
+
+三、四个源码入口
+----------------------------------------------------------------
+winapp.py       主程序入口：waitress 起 Flask(127.0.0.1:5798) + pywebview 窗口
+apikey_setup.py APIKey 设置工具（tkinter 单窗，写 <自身目录>\config\ai_config.json）
+installer.py    安装向导 + 卸载逻辑（--uninstall 兼容分支）
+uninstall.py    独立卸载程序（双击即卸载）
+app.py          Flask 应用本体，被 winapp 以模块方式 import
+
+
+四、构建顺序（硬性要求，顺序错就会发出旧文件）
+----------------------------------------------------------------
+  1) CircuitLab.exe          依赖 app.py / templates / static
+  2) CircuitLabApiKey.exe    依赖 apikey_setup.py
+  3) uninstall.exe           依赖 uninstall.py
+       ↓ 三个都构建完，才能刷新 payload
+  4) payload\                三个 exe 的副本
+       ↓
+  5) CircuitLab-Setup-1.0.3.exe   依赖 installer.py + payload\*
+
+最常见的错误：改完 app.py 只重打了主程序，忘了重打安装包，
+用户装出来的还是旧版；或者忘了把新主程序复制进 payload，
+安装包里的 payload 依然是上一次的。
+
+
+五、逐条命令
+----------------------------------------------------------------
+（1）主程序
+python -m PyInstaller --noconfirm --clean --onefile --windowed --name CircuitLab --icon app.ico --distpath dist --workpath build_pyi --add-data "templates;templates" --add-data "static;static" --collect-all webview --hidden-import clr winapp.py
+
+  参数要点：
+  --onefile      单文件，运行时先解压到 %TEMP%\_MEIxxxxxx，所以首次启动 3~8 秒
+  --windowed     不弹控制台；pywebview 与 tkinter 必须用这个
+  --add-data     Windows 用分号（Linux/macOS 用冒号）："源;目标"
+  --collect-all webview
+                 收齐 pywebview 附带的 WebView2Loader.dll、
+                 Microsoft.Web.WebView2.Core.dll 等原生资源；
+                 漏掉会在运行时才报 UI 初始化失败
+  --hidden-import clr
+                 pythonnet 的 CLR 是动态加载的，静态分析看不到，
+                 不显式声明就会在运行时 No module named 'clr'
+  --workpath build_pyi
+                 中间产物与源码分离，避免污染 dist
+
+（2）APIKey 设置工具
+python -m PyInstaller --noconfirm --clean --onefile --windowed --name CircuitLabApiKey --icon app.ico --distpath dist --workpath build_pyi apikey_setup.py
+
+  不需要 --add-data：界面与逻辑都在 py 里，没有静态资源。
+
+（3）卸载程序
+python -m PyInstaller --noconfirm --clean --onefile --windowed --name uninstall --icon app.ico --distpath dist --workpath build_pyi uninstall.py
+
+  必须叫 uninstall.exe（注册表和用户直觉都认这个文件名）。
+
+（4）刷新 payload
+mkdir payload
+copy /Y dist\CircuitLab.exe payload\
+copy /Y dist\CircuitLabApiKey.exe payload\
+copy /Y dist\uninstall.exe payload\
+
+  用 copy /Y 或 robocopy 都行，关键是三个都要覆盖。
+  不要把 Setup 自己放进 payload，会造成包中包、体积翻倍。
+
+（5）安装包
+python -m PyInstaller --noconfirm --clean --onefile --windowed --name CircuitLab-Setup-1.0.3 --icon app.ico --distpath dist --workpath build_pyi --add-data "payload;payload" installer.py
+
+  安装包启动时把 payload 解压到 %TEMP%\_MEIxxxxxx\payload，
+  installer.py 里的 _payload_dir() 就指向这里。
+
+（6）图标
+  app.ico 由应用图标 PNG 转出，含 16/32/48/64/128/256 多尺寸。
+  --icon app.ico 只决定 exe 文件图标（资源管理器、开始菜单、
+  任务栏、卸载列表里的图标）；tkinter 窗口标题栏图标不会自动
+  跟着变，要另外调 root.iconbitmap()，并把 app.ico 用 --add-data
+  打进包里。当前三个 tkinter 程序（设置工具、安装向导、卸载窗）
+  未设窗口图标，标题栏显示的是 Tk 默认图标，可后续补。
+
+
+六、安装器工作机制
+----------------------------------------------------------------
+向导三页：
+  第 1 页 欢迎 + 安装目录（默认 %LOCALAPPDATA%\Programs\CircuitLab，可浏览）
+  第 2 页 API Key / Base URL / 模型 + 「测试连接」按钮
+  第 3 页 勾选桌面与开始菜单快捷方式 → 进度条 → 完成并可勾选立即运行
+
+perform_install(target, api_key, base_url, model,
+                desktop_shortcut, menu_shortcut, progress)
+  这是唯一的安装实现，界面只是调用它，便于命令行自测。步骤：
+  1. 建目录 + 写 .write_test 探测可写性（不可写立刻失败，不留半成品）
+  2. 复制 CircuitLab.exe、CircuitLabApiKey.exe
+  3. 写 <目录>\config\ai_config.json（api_key / base_url / model）
+  4. 复制 payload\uninstall.exe 为独立卸载器
+     （找不到时回退为"复制安装器自身 + --uninstall 参数"的老模式）
+  5. 创建快捷方式：桌面\莹川 CircuitLab.lnk、
+     开始菜单\莹川 CircuitLab.lnk、开始菜单\APIKey 设置.lnk
+  6. 写注册表 HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\CircuitLab
+       DisplayName / DisplayVersion / Publisher / InstallLocation
+       DisplayIcon / UninstallString / QuietUninstallString
+       NoModify=1 / NoRepair=1 / EstimatedSize
+     独立卸载器：UninstallString = "…\uninstall.exe"
+                  QuietUninstallString = "…\uninstall.exe" --quiet
+     老模式（自复制）：两条命令都要带 --uninstall
+
+  用 HKCU 而不是 HKLM：不需要管理员权限，卸载列表里同样可见。
+
+
+七、卸载程序工作机制（uninstall.py）
+----------------------------------------------------------------
+双击（无参数）：弹「卸载 莹川 CircuitLab」确认窗
+  显示安装路径、将删除的内容（含 config\ai_config.json 里的 Key）、
+  提示 .sav 存档不受影响
+  主程序正在运行时只提示"请先关闭"，不强制结束
+
+--quiet：无界面，先 taskkill CircuitLab.exe / CircuitLabApiKey.exe，
+        再静默清理
+
+清理顺序：
+  1. 删桌面与开始菜单的三个快捷方式
+  2. 删注册表卸载项（HKCU）
+  3. 用 Popen('ping -n 3 127.0.0.1 >nul & rmdir /s /q "安装目录"',
+              shell=True, creationflags=CREATE_NO_WINDOW)
+     延迟删除整个安装目录，然后 sys.exit(0)
+     注意必须 shell=True，不能传 list（见踩坑清单第 12 条）
+
+为什么必须延迟删除：正在运行的 exe 无法删除自己所在的目录，
+必须让本进程先退出，由外部 cmd 在 2 秒后删除。
+
+为什么卸载器要独立：
+  最初的做法是安装器复制自身为 uninstall.exe，靠 --uninstall 参数切换模式。
+  结果用户双击 uninstall.exe 看到的是安装向导 —— 没有参数就走进安装流程。
+  而且它是 56.8 MB 的完整安装包，每次卸载要先解压一遍 payload。
+  现在独立 uninstall.exe 只有 13 MB，双击即卸载，语义正确。
+  安装器里仍保留 --uninstall 分支，用于兼容已装旧版的注册表命令。
+
+
+八、路径解析规则（打包后最容易出错的地方）
+----------------------------------------------------------------
+同一个程序在源码运行与 exe 运行时，"当前目录"完全不同，必须显式区分：
+
+  只读资源（templates / static）→ sys._MEIPASS
+    onefile 每次启动解压到不同的 %TEMP%\_MEIxxxxxx，路径每次都变
+
+  可写配置 → exe 所在目录
+    <安装目录>\config\ai_config.json
+    绝对不能写进 _MEIPASS：随进程退出被清理，用户改了也存不住
+
+  Flask 必须显式指定目录：
+    Flask(__name__, template_folder=资源目录/templates,
+                   static_folder=资源目录/static)
+    否则它按 app.py 的位置找模板，打包后 404
+
+  APIKey 设置工具：sys.frozen 为真时用 dirname(sys.executable)，
+    源码运行时用 __file__ 所在目录，两者都要能读写同一个 config 文件
+
+
+九、踩坑清单（都实际踩过）
+----------------------------------------------------------------
+ 1. REG_PATH 用 r'...Uninstall\' 结尾是反斜杠 → Python 语法错误。
+    改用普通字符串 'Software\\...\\Uninstall\\' + APP_ID。
+
+ 2. 开发模式下 _payload_dir() 返回项目根，但根目录没有三个 exe，
+    安装时才报找不到文件。解决：根目录没有 CircuitLab.exe 就回退到 dist。
+
+ 3. 包一层函数导致安装逻辑写了两份（界面线程一份、自测一份），
+    改一处漏一处。解决：抽出顶层 perform_install()，界面只做 UI。
+
+ 4. --windowed 下崩溃没有任何输出，看不到 traceback。
+    排查手段：跑完看 Windows 事件日志有没有 Application Error；
+    有记录是崩溃，无记录是"干净退出"（多半是窗口被关掉），
+    两者结论完全不同，不要凭进程消失就断言崩溃。
+
+ 5. 卸载时主程序还开着 → rmdir 失败，目录删不干净。
+    解决：运行中提示先关闭；静默模式先 taskkill。
+
+ 6. 卸载命令里的路径必须整体加引号，否则 "C:\Program Files\..." 会被拆成两个参数。
+    注册表里写成 "\"完整路径\"" （含引号字符）。
+
+ 7. 用 PowerShell 的 WScript.Shell 建快捷方式，不依赖 pywin32；
+    路径里的双引号要写成两个双引号转义。
+
+ 8. 测试安装器会改写真实的 HKCU 卸载项（InstallLocation 等）。
+    安全流程：reg export 备份 → 测试 → reg import 还原 → 再 reg query 核对。
+    千万不要在用户已安装的机器上直接跑 --quiet 自测：
+    它会删快捷方式、删注册表、删整个安装目录。
+
+ 9. tkinter 里用到 messagebox 必须 from tkinter import messagebox；
+    写 tk.messagebox.showwarning 在部分环境会 AttributeError。
+
+10. 重装会整体重写 config\ai_config.json：
+    安装向导第二步留空 → Key 变成空字符串 → AI 识别失效。
+    已修复：安装时若 Key 留空且目标已有 ai_config.json，则整份保留旧配置。
+    只有显式填入新 Key 才覆盖。
+
+11. 安装包体积随 payload 线性增长：主程序 30.9 + 设置 13.2 + 卸载 13.2
+    ≈ 57 MB，压缩后 Setup 69.8 MB。想缩体积就减 tkinter 依赖
+    （卸载器可改用 ctypes MessageBox，能省 5~6 MB）。
+
+12. 每次改完 templates/static 只重打主程序是不够的：
+    主程序内嵌了静态资源，必须重打主程序 → 刷新 payload → 重打 Setup。
+
+13. 点窗口右上角关闭后进程不退、5798 仍被占用，导致重装报“正在运行”：
+    webview.start() 返回后必须 os._exit(0)，否则 waitress 线程和 WebView2
+    子进程会把 exe 拖住。正确注册关闭事件的写法：
+      window = webview.create_window(...)
+      window.events.closed += _on_closed      # _on_closed 里 os._exit(0)
+      webview.start()
+    踩过的错：给 create_window() 传 on_closed=... 参数，pywebview 6.2.1
+    没有这个关键字，--windowed 下表现为启动即闪退、无任何界面。
+
+14. 排查 --windowed 闪退时，用 CDP 让崩溃可见：
+    set WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333
+    正常则 curl http://127.0.0.1:9333/json/version 有返回；
+    起不来但 exe 进程还在，说明是引导进程残留，不是服务跑起来了。
+
+15. 【严重】卸载后安装目录删不掉：注册表删了、快捷方式删了，文件全在。
+    根因：subprocess.Popen(['cmd','/c','timeout ... & rmdir /s /q "D:\dir"'])
+    把整条命令作为单个 list 元素传入，Windows 上 list2cmdline 会给它整体
+    加引号并转义内层引号，cmd 解析后路径变形 → rmdir 恒返回
+    rc=123「文件名、目录名或卷标语法不正确」，且没有任何可见报错。
+    正确写法（必须 shell=True，命令行原样交给 cmd）：
+      subprocess.Popen('ping -n 3 127.0.0.1 >nul & rmdir /s /q "%s"' % target,
+                       shell=True, creationflags=subprocess.CREATE_NO_WINDOW)
+    为什么不直接 rmdir：卸载器 exe 运行中会锁住自己所在目录，
+    必须延迟约 2 秒等本进程退出。
+    为什么用 ping 不用 timeout：timeout 在无控制台环境下读不到输入会立即
+    报错退出，起不到延迟作用；ping 计数天然提供秒级延迟。
+    installer.py::run_uninstall 与 uninstall.py::_schedule_remove 两处必须同改。
+
+
+十、验证方法（不必真装一遍）
+----------------------------------------------------------------
+（1）路由级验证（不启动 exe，最快）
+python -c "import app; c=app.app.test_client(); print(c.get('/api/health').status_code, c.get('/api/ai/config').status_code, 'btn-source' in c.get('/').get_data(as_text=True))"
+
+（2）安装流程验证（装到临时目录，事后删除）
+python -c "import installer, os; t=os.path.abspath('uninst_test'); installer.perform_install(t,'sk-test','https://api.openai.com/v1','gpt-4o',desktop_shortcut=False,menu_shortcut=False); print(sorted(os.listdir(t)))"
+  预期：CircuitLab.exe / CircuitLabApiKey.exe / uninstall.exe / config
+
+（3）运行期接口验证
+  启动 exe 后：
+    curl http://127.0.0.1:5798/api/health
+    curl http://127.0.0.1:5798/api/ai/config              （只返回掩码 + has_key）
+    curl -X POST -d "{}" -H "Content-Type: application/json" ^
+         http://127.0.0.1:5798/api/ai/config               （必须是 403）
+  完后 taskkill /F /IM CircuitLab.exe
+
+（4）卸载器逻辑验证（不触发删除）
+  用 importlib 加载 uninstall.py，只调用 _install_dir() / _main_running()，
+  把 subprocess.Popen 替换成记录函数后调用 _schedule_remove()，
+  检查生成的 cmd 字符串是否正确。
+
+（5）注册表核对
+reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\CircuitLab"
+  重点看 UninstallString 是否指向 uninstall.exe、是否带了不该有的参数、
+  InstallLocation 是不是用户真实安装目录（测试后必须还原）。
+
+（6）关窗退出验证（验证 13 号坑是否真修好）
+  启动 exe，等窗口出现后执行：
+    powershell -NoProfile -Command "(Get-Process CircuitLab | ? {$_.MainWindowHandle -ne 0}).CloseMainWindow()"
+  等价于用户点 X。3 秒后应满足：
+    - Get-Process CircuitLab 为空（onefile 会同时结束引导进程和子进程）
+    - netstat -ano | findstr :5798 无 LISTENING
+  注意：CloseMainWindow() 返回 True 只代表消息发出去了，必须再查进程是否消失。
+
+
+十一、改动后需重建哪些包（对照表）
+----------------------------------------------------------------
+改 app.py / circuit_*.py / templates / static
+    → 重打 CircuitLab.exe → 刷新 payload → 重打 Setup
+改 apikey_setup.py
+    → 重打 CircuitLabApiKey.exe → 刷新 payload → 重打 Setup
+改 uninstall.py
+    → 重打 uninstall.exe → 刷新 payload → 重打 Setup
+改 installer.py（向导/注册表/复制逻辑）
+    → 只需重打 Setup
+只改 功能介绍.txt / release_notes
+    → 不用重新打包（文档不进安装包）
+
+
+十二、耗时与体积参考（本机实测）
+----------------------------------------------------------------
+CircuitLab.exe          约 40 秒   30,878,375 B
+CircuitLabApiKey.exe    约 12 秒   13,167,079 B
+uninstall.exe           约 12 秒   13,164,247 B
+Setup-1.0.3.exe         约 14 秒   69,754,853 B
+
+--clean 会清掉缓存，全量重打最稳；同一轮迭代里可以去掉 --clean
+加快速度，但发版前务必带 --clean 重打一遍，避免用到旧缓存模块。
+
+
+十三、一条命令跑完整个构建（cmd）
+----------------------------------------------------------------
+（逐条执行，任一步失败就停，不要继续往下打）
+python -m PyInstaller --noconfirm --clean --onefile --windowed --name CircuitLab --icon app.ico --distpath dist --workpath build_pyi --add-data "templates;templates" --add-data "static;static" --collect-all webview --hidden-import clr winapp.py
+python -m PyInstaller --noconfirm --clean --onefile --windowed --name CircuitLabApiKey --icon app.ico --distpath dist --workpath build_pyi apikey_setup.py
+python -m PyInstaller --noconfirm --clean --onefile --windowed --name uninstall --icon app.ico --distpath dist --workpath build_pyi uninstall.py
+mkdir payload
+copy /Y dist\CircuitLab.exe payload\
+copy /Y dist\CircuitLabApiKey.exe payload\
+copy /Y dist\uninstall.exe payload\
+python -m PyInstaller --noconfirm --clean --onefile --windowed --name CircuitLab-Setup-1.0.3 --icon app.ico --distpath dist --workpath build_pyi --add-data "payload;payload" installer.py
+
+================================================================
