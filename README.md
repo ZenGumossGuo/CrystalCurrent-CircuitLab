@@ -6,6 +6,16 @@
 
 > 本仓库为 **Windows 桌面版**（Flask + pywebview）源码。HarmonyOS 手机/平板版使用 ArkTS 实现，不在本仓库内。
 
+## 下载
+
+Windows 10 / 11 安装包（无需安装 Python）：
+
+**[⬇ CircuitLab-Setup-1.0.5.exe](https://github.com/ZenGumossGuo/CrystalCurrent-CircuitLab/releases/download/v1.0.5/CircuitLab-Setup-1.0.5.exe)**
+
+- 大小：117,754,695 字节（约 112 MB）
+- MD5：`C2E6772E626A0F6E94EDADA4F904C27D`
+- 全部版本见 [Releases](https://github.com/ZenGumossGuo/CrystalCurrent-CircuitLab/releases)
+
 ---
 
 ## 功能概览
