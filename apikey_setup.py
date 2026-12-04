@@ -28,7 +28,7 @@ _LANG = 'zh' if _is_zh() else 'en'
 
 _C = {
     'zh': {
-        'title': '莹川五号 - APIKey 设置',
+        'title': '莹川六号 - APIKey 设置',
         'heading': 'APIKey 设置',
         'desc': '配置保存后，CircuitLab 的 AI 识别功能即可使用。',
         'show': '显示',
@@ -47,7 +47,7 @@ _C = {
         'saved_to': '已保存到 %s',
     },
     'en': {
-        'title': 'Crystal Current V - APIKey Settings',
+        'title': 'Crystal Current VI - APIKey Settings',
         'heading': 'APIKey Settings',
         'desc': 'After saving, the AI recognition feature of CircuitLab will be available.',
         'show': 'Show',

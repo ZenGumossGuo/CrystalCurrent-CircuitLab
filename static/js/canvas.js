@@ -76,6 +76,17 @@ function normalizeSrc(c) {
   return c;
 }
 
+// 开关：SW1 单刀单掷（f(t) 取 0/1）；SW2 单刀双掷（f(t) 取 -1/0/1）
+const SWITCH_TYPES = ["SW1", "SW2"];
+function isSwitchType(type) { return type === "SW1" || type === "SW2"; }
+function defaultSwitchFunc() { return { kind: "expr", expr: "1", params: {} }; }
+function normalizeSwitch(c) {
+  if (!c.func || typeof c.func !== "object") c.func = defaultSwitchFunc();
+  c.mode = "func";
+  if (c.type === "SW2" && (!c.clen || c.clen < 2)) c.clen = 2;
+  return c;
+}
+
 class CircuitCanvas {
   constructor(canvas) {
     this.canvas = canvas;
@@ -90,7 +101,7 @@ class CircuitCanvas {
     this.showNodeLabels = true;
     this.queryPicks = [];
     this._drag = null;
-    this._nextId = { R:0, R0:0, RV:0, RV0:0, RP:0, V:0, I:0, VCVS:0, VCCS:0, CCVS:0, CCCS:0, C:0, L:0, GND:0, OC:0, W:0 };
+    this._nextId = { R:0, R0:0, RV:0, RV0:0, RP:0, V:0, I:0, VCVS:0, VCCS:0, CCVS:0, CCCS:0, C:0, L:0, GND:0, OC:0, SW1:0, SW2:0, W:0 };
     this.cbSelect = null;
     this.cbModes = null;
     this.cbQuery = null;
@@ -230,6 +241,7 @@ class CircuitCanvas {
         o.clen = o.clen || 1;
       }
       if (type === "V" || type === "I") normalizeSrc(o);
+      if (isSwitchType(type)) normalizeSwitch(o);
       return o;
     });
     this.wires = wires.map(w => {
@@ -243,16 +255,22 @@ class CircuitCanvas {
       };
       return { id: w.id, a: normEnd(w.a, w.ax, w.ay), b: normEnd(w.b, w.bx, w.by) };
     });
-    this._nextId = { R:0, R0:0, RV:0, RV0:0, RP:0, V:0, I:0, VCVS:0, VCCS:0, CCVS:0, CCCS:0, C:0, L:0, GND:0, OC:0, W:0 };
+    this._nextId = { R:0, R0:0, RV:0, RV0:0, RP:0, V:0, I:0, VCVS:0, VCCS:0, CCVS:0, CCCS:0, C:0, L:0, GND:0, OC:0, SW1:0, SW2:0, W:0 };
     for (const c of this.components) {
       const t = c.type;
       if (this._nextId[t] == null) this._nextId[t] = 0;
-      const m = String(c.id).match(/^(.*?)(\d+)$/);
-      if (m && m[1] === t) this._nextId[t] = Math.max(this._nextId[t], parseInt(m[2], 10) || 0);
+      const cid = String(c.id == null ? "" : c.id);
+      if (cid.length > t.length && cid.slice(0, t.length) === t) {
+        const num = parseInt(cid.slice(t.length), 10);
+        if (!isNaN(num)) this._nextId[t] = Math.max(this._nextId[t], num);
+      }
     }
     for (const w of this.wires) {
-      const m = String(w.id || "").match(/^W(\d+)$/);
-      if (m) this._nextId.W = Math.max(this._nextId.W, parseInt(m[1], 10) || 0);
+      const wid = String(w.id == null ? "" : w.id);
+      if (wid.length > 1 && wid.slice(0, 1) === "W") {
+        const num = parseInt(wid.slice(1), 10);
+        if (!isNaN(num)) this._nextId.W = Math.max(this._nextId.W, num);
+      }
     }
     this.selected = null;
     this.diagIds = null;
@@ -275,12 +293,12 @@ class CircuitCanvas {
 
   defaultValue(type) {
     const v = { R:1000, R0:1000, RV:1000, RV0:1000, RP:1000, V:5, I:0.001, VCVS:2, VCCS:0.5, CCVS:2, CCCS:2,
-      C:0.000001, L:0.001, GND:0, OC:0 }[type];
+      C:0.000001, L:0.001, GND:0, OC:0, SW1:0, SW2:1 }[type];
     return v == null ? 0 : v;
   }
   pinCount(type) {
     if (type === "GND") return 1;
-    if (type === "RP") return 3;
+    if (type === "RP" || type === "SW2") return 3;
     return 2;
   }
 
@@ -313,15 +331,21 @@ class CircuitCanvas {
     const c = this._centerWorld();
     if (x == null) x = c.x + (this.components.length % 5) * G - 2 * G;
     if (y == null) y = c.y + (this.components.length % 5) * G - 2 * G;
+    const used = new Set();
+    for (const it of this.components) used.add(it.id);
+    for (const w of this.wires) used.add(w.id);
+    let id = this._newId(type);
+    while (used.has(id)) id = this._newId(type);
     const comp = {
-      id: this._newId(type), type,
+      id: id, type,
       cx: snap(x), cy: snap(y),
       rot: type === "GND" ? 2 : 0,
-      len: 2, clen: type === "RP" ? 2 : 1,
+      len: 2, clen: (type === "RP" || type === "SW2") ? 2 : 1,
       value: this.defaultValue(type),
     };
     if (type === "RP") comp.pos = 0.5;
     if (type === "V" || type === "I") normalizeSrc(comp);
+    if (isSwitchType(type)) normalizeSwitch(comp);
     this.components.push(comp);
     this.selected = { kind: "comp", id: comp.id };
     this._fireSelect();
@@ -367,7 +391,7 @@ class CircuitCanvas {
     this._resetSelectModes();
     this.components = []; this.wires = []; this.selected = null; this.result = null;
     this.queryPicks = [];
-    this._nextId = { R:0, R0:0, RV:0, RV0:0, RP:0, V:0, I:0, VCVS:0, VCCS:0, CCVS:0, CCCS:0, C:0, L:0, GND:0, W:0 };
+    this._nextId = { R:0, R0:0, RV:0, RV0:0, RP:0, V:0, I:0, VCVS:0, VCCS:0, CCVS:0, CCCS:0, C:0, L:0, GND:0, OC:0, SW1:0, SW2:0, W:0 };
     this._fireSelect();
     this.render();
     this._commit();
@@ -477,9 +501,16 @@ class CircuitCanvas {
       const nb1 = compNode(c.id, 1);
       obj.node1 = swap ? nb1 : nb0;
       obj.node2 = swap ? nb0 : nb1;
+      if (isSwitchType(c.type)) {
+        obj.mode = "func";
+        obj.func = c.func || defaultSwitchFunc();
+      }
       if (c.type === "RP") {
         obj.node3 = compNode(c.id, 2);
         obj.pos = (c.pos == null) ? 0.5 : Math.min(1, Math.max(0, c.pos));
+      }
+      if (c.type === "SW2") {
+        obj.node3 = compNode(c.id, 2);
       }
       if (c.type === "VCVS" || c.type === "VCCS" || c.type === "CCVS" || c.type === "CCCS") {
         obj.control_component = c.control_component || null;
@@ -526,7 +557,7 @@ class CircuitCanvas {
     this.components = [];
     this.wires = [];
     this.selected = null;
-    this._nextId = { R:0, R0:0, RV:0, RV0:0, RP:0, V:0, I:0, VCVS:0, VCCS:0, CCVS:0, CCCS:0, C:0, L:0, GND:0, OC:0, W:0 };
+    this._nextId = { R:0, R0:0, RV:0, RV0:0, RP:0, V:0, I:0, VCVS:0, VCCS:0, CCVS:0, CCCS:0, C:0, L:0, GND:0, OC:0, SW1:0, SW2:0, W:0 };
     const idMap = {};
     const compNodes = [];
     for (const sc of (circuit.components || [])) {
@@ -539,6 +570,7 @@ class CircuitCanvas {
       };
       if (type === "RP") comp.pos = (sc.pos != null) ? Math.min(1, Math.max(0, Number(sc.pos) || 0)) : 0.5;
       if (type === "V" || type === "I") normalizeSrc(comp);
+      if (isSwitchType(type)) normalizeSwitch(comp);
       if (sc.id) idMap[sc.id] = comp.id;
       if (sc.flip) comp.flip = true;
       this.components.push(comp);
@@ -1125,6 +1157,28 @@ class CircuitCanvas {
         ctx.moveTo(0, -31); ctx.lineTo(-5, -22); ctx.lineTo(5, -22);
         ctx.closePath(); ctx.fill();
       }
+    } else if (c.type === "SW1") {
+      ctx.shadowBlur = 0;
+      ctx.beginPath(); ctx.arc(-BODY_W/2, 0, 3, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(BODY_W/2, 0, 3, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-BODY_W/2, 0); ctx.lineTo(BODY_W/2 - 4, -14);
+      ctx.stroke();
+    } else if (c.type === "SW2") {
+      const cpd = this._cPinDist(c);
+      ctx.shadowBlur = 0;
+      ctx.beginPath(); ctx.arc(-BODY_W/2, 0, 3, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(BODY_W/2, 0, 3, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(0, BODY_H/2); ctx.lineTo(0, cpd);
+      ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, cpd, 3, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-BODY_W/2, 0); ctx.lineTo(BODY_W/2 - 4, -4);
+      ctx.stroke();
+      ctx.fillStyle = this._c("text"); ctx.font = "9px monospace"; ctx.textAlign = "center";
+      ctx.fillText("1", BODY_W/2, -8);
+      ctx.fillText("2", 9, cpd / 2);
     } else if (c.type === "OC") {
       ctx.beginPath(); ctx.arc(-BODY_W/2, 0, 4, 0, Math.PI*2); ctx.stroke();
       ctx.beginPath(); ctx.arc(BODY_W/2, 0, 4, 0, Math.PI*2); ctx.stroke();
@@ -1280,6 +1334,10 @@ class CircuitCanvas {
     if (c.type === "I") return this._srcText(c, "A");
     if (c.type === "C") return storageText(c.value, "C");
     if (c.type === "L") return storageText(c.value, "L");
+    if (c.type === "SW1" || c.type === "SW2") {
+      const f = (c.func && c.func.expr) ? c.func.expr : "1";
+      return "f=" + f;
+    }
     if (c.type === "GND") return "";
     if (c.type === "OC") return t("canvas.oc_label");
     return "k=" + c.value;

@@ -1,6 +1,7 @@
 import base64
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -14,7 +15,7 @@ from pathlib import Path
 import webview
 
 APP_ID = 'CircuitLab'
-VERSION = '1.0.5'
+VERSION = '1.0.6'
 
 
 def _is_zh() -> bool:
@@ -35,7 +36,7 @@ _LANG = 'zh' if _is_zh() else 'en'
 _C = {
     'zh': {
         'lang': 'zh-CN',
-        'app_name': '莹川五号',
+        'app_name': '莹川六号',
         'publisher': '莹川',
         'shortcut_key_name': 'APIKey 设置',
         'installer_tag': '安装程序',
@@ -61,6 +62,22 @@ _C = {
         'done_title': '安装完成',
         'done_sub': '已安装到：',
         'done_hint': '桌面与开始菜单已创建快捷方式，可从系统“应用和功能”中卸载。',
+        'welcome_repair': '修复',
+        'welcome_upgrade': '升级',
+        'welcome_newer': '覆盖安装',
+        'desc_repair': '检测到已安装同版本，将重新写入程序文件并修复快捷方式与卸载信息，保留现有配置。',
+        'desc_upgrade': '检测到已安装旧版本 {old}，将升级到当前版本，保留现有配置。',
+        'desc_newer': '系统已安装更高版本 {old}，继续将覆盖为当前版本。',
+        'btn_repair': '修复',
+        'btn_upgrade': '升级',
+        'btn_overwrite': '覆盖安装',
+        'done_repair_title': '修复完成',
+        'done_upgrade_title': '升级完成',
+        'done_overwrite_title': '覆盖完成',
+        'done_repair_hint': '程序文件已修复，配置与存档保持不变。',
+        'done_upgrade_hint': '已升级到新版本，配置与存档保持不变。',
+        'done_overwrite_hint': '已覆盖为当前版本，配置与存档保持不变。',
+        'key_skipped': '已保留现有配置，无需重新填写 API Key。',
         'cancel': '取消',
         'back': '上一步',
         'next': '下一步',
@@ -68,6 +85,7 @@ _C = {
         'btn_install': '安装',
         'sum_filled': '已填写',
         'sum_empty': '未填写（安装后可用 APIKey 设置补充）',
+        'sum_kept': '保留现有配置',
         'sum_dir': '安装目录：',
         'sum_key': 'APIKey：',
         'sum_desktop': '桌面快捷方式：',
@@ -100,8 +118,8 @@ _C = {
     },
     'en': {
         'lang': 'en',
-        'app_name': 'Crystal Current V',
-        'publisher': 'Crystal Current V',
+        'app_name': 'Crystal Current VI',
+        'publisher': 'Crystal Current VI',
         'shortcut_key_name': 'APIKey Settings',
         'installer_tag': 'Setup',
         'step_location': 'Location',
@@ -126,6 +144,22 @@ _C = {
         'done_title': 'Installation complete',
         'done_sub': 'Installed to:',
         'done_hint': 'Shortcuts were created on the desktop and Start menu. You can uninstall from Apps &amp; features.',
+        'welcome_repair': 'Repair ',
+        'welcome_upgrade': 'Upgrade ',
+        'welcome_newer': 'Overwrite ',
+        'desc_repair': 'The same version is already installed. Program files will be rewritten and shortcuts/uninstall information repaired, while existing settings are kept.',
+        'desc_upgrade': 'An older version {old} is installed. It will be upgraded to the current version, keeping existing settings.',
+        'desc_newer': 'A newer version {old} is installed. Continuing will overwrite it with the current version.',
+        'btn_repair': 'Repair',
+        'btn_upgrade': 'Upgrade',
+        'btn_overwrite': 'Overwrite',
+        'done_repair_title': 'Repair complete',
+        'done_upgrade_title': 'Upgrade complete',
+        'done_overwrite_title': 'Overwrite complete',
+        'done_repair_hint': 'Program files were repaired; settings and circuits are unchanged.',
+        'done_upgrade_hint': 'Upgraded to the new version; settings and circuits are unchanged.',
+        'done_overwrite_hint': 'Overwritten with the current version; settings and circuits are unchanged.',
+        'key_skipped': 'Existing settings kept; no need to re-enter the API key.',
         'cancel': 'Cancel',
         'back': 'Back',
         'next': 'Next',
@@ -133,6 +167,7 @@ _C = {
         'btn_install': 'Install',
         'sum_filled': 'Provided',
         'sum_empty': 'Not set (can be added later with APIKey Settings)',
+        'sum_kept': 'Existing settings kept',
         'sum_dir': 'Install folder:',
         'sum_key': 'APIKey:',
         'sum_desktop': 'Desktop shortcut:',
@@ -173,7 +208,8 @@ def _t(key: str, *args) -> str:
 
 APP_NAME = _C[_LANG]['app_name']
 PUBLISHER = _C[_LANG]['publisher']
-MAIN_SHORTCUTS = ('莹川五号.lnk', 'Crystal Current V.lnk')
+MAIN_SHORTCUTS = ('莹川六号.lnk', 'Crystal Current VI.lnk',
+                  '莹川五号.lnk', 'Crystal Current V.lnk')
 KEY_SHORTCUTS = ('APIKey 设置.lnk', 'APIKey Settings.lnk')
 DEFAULT_BASE = 'https://api.openai.com/v1'
 DEFAULT_MODEL = 'gpt-4o'
@@ -182,6 +218,55 @@ KEY_EXE = 'CircuitLabApiKey.exe'
 UNINST_EXE = 'uninstall.exe'
 REG_PATH = 'Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\' + APP_ID
 WIN_W, WIN_H = 960, 640
+
+
+def _parse_version(text: str) -> tuple:
+    parts = []
+    for piece in re.split(r'[.\-+_ ]+', str(text or '').strip()):
+        try:
+            parts.append(int(piece))
+        except ValueError:
+            parts.append(0)
+    if not parts:
+        return (0,)
+    while len(parts) > 1 and parts[-1] == 0:
+        parts.pop()
+    return tuple(parts)
+
+
+def _detect_installed():
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, REG_PATH) as k:
+            try:
+                ver, _ = winreg.QueryValueEx(k, 'DisplayVersion')
+            except OSError:
+                ver = ''
+            try:
+                loc, _ = winreg.QueryValueEx(k, 'InstallLocation')
+            except OSError:
+                loc = ''
+    except OSError:
+        return None
+    if not loc:
+        return None
+    loc = os.path.normpath(str(loc))
+    if not os.path.isfile(os.path.join(loc, MAIN_EXE)):
+        return None
+    return {'version': str(ver or ''), 'dir': loc}
+
+
+def _resolve_mode(installed):
+    if not installed:
+        return 'install', ''
+    old = installed['version']
+    try:
+        if _parse_version(old) == _parse_version(VERSION):
+            return 'repair', old
+        if _parse_version(old) < _parse_version(VERSION):
+            return 'upgrade', old
+        return 'newer', old
+    except Exception:
+        return 'install', old
 
 
 def _default_dir() -> str:
@@ -537,8 +622,8 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(0,212,255,.13)}
   <div class="pages">
     <section class="page welcome on">
       <div class="col">
-        <h1>__K_welcome__ <em>__K_app_name__</em></h1>
-        <div class="sub">__K_ver_prefix__ __VER__ · __K_welcome_desc__</div>
+        <h1 id="wel-title">__K_welcome__ <em>__K_app_name__</em></h1>
+        <div class="sub" id="wel-sub">__K_ver_prefix__ __VER__ · __K_welcome_desc__</div>
         <div class="field">
           <div class="lab">__K_dir_label__</div>
           <div class="row">
@@ -574,7 +659,7 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(0,212,255,.13)}
       <div class="row" style="margin-top:16px">
         <button class="btn ghost" id="btn-test">__K_test_conn__</button>
       </div>
-      <div class="hint">__K_key_hint__</div>
+      <div class="hint" id="key-hint">__K_key_hint__</div>
       </div>
     </section>
 
@@ -593,11 +678,11 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(0,212,255,.13)}
       <div class="donebox" id="donebox">
         <div class="donehead">
           <div class="doneico">✓</div>
-          <h1 style="margin:0">__K_done_title__</h1>
+          <h1 style="margin:0" id="done-title">__K_done_title__</h1>
         </div>
         <div class="sub">__K_done_sub__</div>
         <div class="sum" style="margin-top:10px" id="done-dir"></div>
-        <div class="hint" style="color:#63aecf">__K_done_hint__</div>
+        <div class="hint" style="color:#63aecf" id="done-hint">__K_done_hint__</div>
       </div>
       </div>
     </section>
@@ -624,7 +709,8 @@ input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(0,212,255,.13)}
 <script>
 var API = null;
 var S = { step: 0, dir: "", key: "", url: "https://api.openai.com/v1", model: "gpt-4o",
-          desktop: true, run: true, target: "", busy: false, installed: false };
+          desktop: true, run: true, target: "", busy: false, installed: false,
+          mode: "install", old: "", installedDir: "" };
 
 function $(s) { return document.querySelector(s); }
 function hint(msg, cls, scope) {
@@ -651,10 +737,22 @@ function setStep(n) {
   var pages = document.querySelectorAll(".page");
   for (var j = 0; j < pages.length; j++) pages[j].classList.toggle("on", j === n);
   $("#btn-back").style.visibility = (n === 0 || S.installed) ? "hidden" : "visible";
-  if (!S.installed) $("#btn-next").textContent = (n === 2 ? "__K_btn_install__" : "__K_next__");
+  if (!S.installed) {
+    var label = "__K_next__";
+    if (n === 2) {
+      if (S.mode === "repair") label = "__K_btn_repair__";
+      else if (S.mode === "upgrade") label = "__K_btn_upgrade__";
+      else if (S.mode === "newer") label = "__K_btn_overwrite__";
+      else label = "__K_btn_install__";
+    }
+    $("#btn-next").textContent = label;
+  }
 }
 function refreshSummary() {
-  var keytxt = S.key ? "__K_sum_filled__" : "__K_sum_empty__";
+  var keytxt;
+  if (S.key) keytxt = "__K_sum_filled__";
+  else if (S.mode !== "install") keytxt = "__K_sum_kept__";
+  else keytxt = "__K_sum_empty__";
   $("#sum").innerHTML =
     "__K_sum_dir__<b>" + esc(S.dir) + "</b><br>" +
     "__K_sum_key__<b>" + keytxt + "</b><br>" +
@@ -665,11 +763,31 @@ function esc(t) {
 }
 async function boot() {
   var s = await API.init_state();
+  S.mode = s.mode || "install";
+  S.old = s.old_version || "";
+  S.installedDir = s.installed_dir || "";
   S.dir = s.dir;
   $("#dir").value = s.dir;
   $("#url").value = S.url;
   $("#model").value = S.model;
-
+  applyMode();
+}
+function applyMode() {
+  var mode = S.mode;
+  if (mode === "install") return;
+  var titleMap = { repair: "__K_welcome_repair__", upgrade: "__K_welcome_upgrade__", newer: "__K_welcome_newer__" };
+  var descMap = { repair: "__K_desc_repair__", upgrade: "__K_desc_upgrade__", newer: "__K_desc_newer__" };
+  var doneTitleMap = { repair: "__K_done_repair_title__", upgrade: "__K_done_upgrade_title__", newer: "__K_done_overwrite_title__" };
+  var doneHintMap = { repair: "__K_done_repair_hint__", upgrade: "__K_done_upgrade_hint__", newer: "__K_done_overwrite_hint__" };
+  $("#wel-title").innerHTML = (titleMap[mode] || "__K_welcome__") + " <em>__K_app_name__</em>";
+  var desc = (descMap[mode] || "").split("{old}").join(S.old);
+  $("#wel-sub").innerHTML = "__K_ver_prefix__ __VER__ · " + esc(desc);
+  $("#dir").readOnly = true;
+  var bb = $("#btn-browse");
+  if (bb) bb.style.display = "none";
+  $("#key-hint").textContent = "__K_key_skipped__";
+  $("#done-title").textContent = doneTitleMap[mode] || "__K_done_title__";
+  $("#done-hint").textContent = doneHintMap[mode] || "__K_done_hint__";
 }
 async function goNext() {
   if (S.installed) {
@@ -686,7 +804,7 @@ async function goNext() {
     });
     window.__onCheckDir = null;
     if (!r.ok) { hint(r.msg, "err"); return; }
-    if (r.nonempty) {
+    if (r.nonempty && S.mode === "install") {
       var go = await confirmBox("__K_confirm_nonempty__");
       if (!go) return;
     }
@@ -729,7 +847,7 @@ async function doInstall() {
   await new Promise(function (r) { setTimeout(r, 60); });
   var res = await new Promise(function (resolve) {
     window.__onInstall = resolve;
-    API.install({ dir: S.dir, key: S.key, url: S.url, model: S.model, desktop: S.desktop });
+    API.install({ dir: S.dir, key: S.key, url: S.url, model: S.model, desktop: S.desktop, mode: S.mode });
   });
   window.__onInstall = null;
   window.__onInstallProgress = null;
@@ -811,6 +929,9 @@ class InstallerApi:
     def __init__(self) -> None:
         self.dir = _default_dir()
         self.window = None
+        self.mode = 'install'
+        self.old_version = ''
+        self.installed_dir = ''
 
     def _post(self, script: str) -> None:
         try:
@@ -819,11 +940,20 @@ class InstallerApi:
             pass
 
     def init_state(self) -> dict:
+        inst = _detect_installed()
+        self.mode, self.old_version = _resolve_mode(inst)
+        if inst:
+            self.installed_dir = inst['dir']
+            if self.mode in ('repair', 'upgrade', 'newer'):
+                self.dir = inst['dir']
         return {
             'dir': self.dir,
             'name': APP_NAME,
             'version': VERSION,
             'art': _uri('install_art.png'),
+            'mode': self.mode,
+            'old_version': self.old_version,
+            'installed_dir': self.installed_dir,
         }
 
     def minimize(self) -> None:

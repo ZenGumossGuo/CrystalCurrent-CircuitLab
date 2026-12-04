@@ -1,5 +1,6 @@
 import base64
 import io
+import math
 import os
 import re
 from functools import partial
@@ -516,6 +517,16 @@ def _fmt_time(v):
     return ("%.3g" % v) + " s"
 
 
+def _fmt_num(v):
+    try:
+        v = float(v)
+    except Exception:
+        return "—" if v is None else str(v)
+    if v != v or v in (float("inf"), float("-inf")):
+        return "—"
+    return "%.4g" % v
+
+
 class _LineChart(Flowable):
     """多曲线折线图，使用矢量绘制。"""
 
@@ -642,6 +653,85 @@ class _LineChart(Flowable):
                     break
 
 
+class _PhasorPlot(Flowable):
+    """相量图（复平面），使用矢量绘制。"""
+
+    def __init__(self, vectors, width, height=76 * mm, font=None):
+        Flowable.__init__(self)
+        self.vectors = list(vectors or [])
+        self.width = float(width)
+        self.height = float(height)
+        self.font = font or _FONT
+
+    def wrap(self, aw, ah):
+        return (self.width, self.height)
+
+    def draw(self):
+        c = self.canv
+        w = self.width
+        h = self.height
+        cx = w / 2.0
+        cy = h / 2.0
+        rad = min(w, h) * 0.38
+        c.setFillColor(colors.white)
+        c.setStrokeColor(_LINE)
+        c.setLineWidth(0.6)
+        c.rect(0, 0, w, h, stroke=1, fill=1)
+        c.setStrokeColor(_LINE)
+        c.setLineWidth(0.35)
+        for k in range(1, 5):
+            c.circle(cx, cy, rad * k / 4.0, stroke=1, fill=0)
+        c.setStrokeColor(_MUTED)
+        c.setLineWidth(0.6)
+        c.line(cx - rad - 6, cy, cx + rad + 6, cy)
+        c.line(cx, cy - rad - 6, cx, cy + rad + 6)
+        c.setFont(self.font, 6.2)
+        c.setFillColor(_MUTED)
+        c.drawString(cx + rad + 8, cy + 2, "Re")
+        c.drawString(cx + 3, cy + rad + 8, "Im")
+        mags = []
+        for v in self.vectors:
+            try:
+                mags.append(abs(float(v.get("mag") or 0)))
+            except Exception:
+                continue
+        max_mag = max(mags) if mags else 1.0
+        if max_mag <= 0:
+            max_mag = 1.0
+        for v in self.vectors:
+            try:
+                mag = abs(float(v.get("mag") or 0))
+                deg = float(v.get("phase") or 0)
+            except Exception:
+                continue
+            th = math.radians(deg)
+            rr = mag / max_mag * rad
+            x = cx + rr * math.cos(th)
+            y = cy + rr * math.sin(th)
+            col = colors.HexColor("#F2A93B" if v.get("kind") == "I" else "#5B9CF8")
+            c.setStrokeColor(col)
+            c.setFillColor(col)
+            c.setLineWidth(1.4)
+            c.line(cx, cy, x, y)
+            ux, uy = x - cx, y - cy
+            n = math.hypot(ux, uy) or 1.0
+            ux, uy = ux / n, uy / n
+            tipx, tipy = x + ux * 5, y + uy * 5
+            bx, by = x - ux * 2, y - uy * 2
+            px, py = -uy * 3.0, ux * 3.0
+            pth = c.beginPath()
+            pth.moveTo(tipx, tipy)
+            pth.lineTo(bx + px, by + py)
+            pth.lineTo(bx - px, by - py)
+            pth.close()
+            c.drawPath(pth, stroke=0, fill=1)
+            label = str(v.get("label") or "")
+            if label:
+                c.setFont(self.font, 6.2)
+                c.setFillColor(_INK)
+                c.drawString(x + ux * 7 + 1, y + uy * 7 - 2, label)
+
+
 def build_report_pdf(payload):
     p = payload if isinstance(payload, dict) else {}
     _ensure_font(p.get("lang") or p.get("locale"))
@@ -747,6 +837,10 @@ def build_report_pdf(payload):
         toc_items.append(p.get("warn_head") or "自检提示")
     if want("trgen"):
         toc_items.append(p.get("trgen_head") or "时域暂态")
+    if want("second_order") and isinstance(p.get("second_order"), dict):
+        toc_items.append(p.get("second_order", {}).get("title") or "二阶动态电路")
+    if want("phasor") and isinstance(p.get("phasor"), dict):
+        toc_items.append(p.get("phasor", {}).get("title") or "相量法与功率")
     for idx, item in enumerate(toc_items, 1):
         story.append(Paragraph("%02d&nbsp;&nbsp;%s" % (idx, _rich(item, False)), st_body))
         story.append(Spacer(1, 8))
@@ -957,6 +1051,125 @@ def build_report_pdf(payload):
                 story.append(Spacer(1, 4))
                 story.append(Paragraph(_esc(trgen.get("note")), st_note))
 
+    so = p.get("second_order")
+    if want("second_order") and isinstance(so, dict) and so.get("ok", True):
+        story.extend(sec_head(so.get("title") or p.get("so_head") or "二阶动态电路"))
+        dmp = so.get("damping") or {}
+        zeta = dmp.get("zeta")
+        cards = kpi_row([
+            (p.get("so_kpi_order") or "阶数", str(so.get("order") or "2")),
+            (p.get("so_kpi_alpha") or "α", _fmt_num(dmp.get("alpha"))),
+            (p.get("so_kpi_omega0") or "ω₀", _fmt_num(dmp.get("omega0"))),
+            (p.get("so_kpi_zeta") or "ζ", "—" if zeta is None else _fmt_num(zeta)),
+        ])
+        if cards is not None:
+            story.append(cards)
+            story.append(Spacer(1, 8))
+        params = so.get("params") or []
+        if params:
+            story.append(_kv_table(params))
+            story.append(Spacer(1, 8))
+        for ch in (so.get("charts") or []):
+            series = ch.get("series") or []
+            if not series:
+                continue
+            story.append(_LineChart(so.get("t") or [], series, avail_w,
+                                    title=ch.get("title") or "", font=_FONT))
+            story.append(Spacer(1, 8))
+        kp = so.get("keypoint") or {}
+        kcols = kp.get("cols") or []
+        krows = kp.get("rows") or []
+        if kcols and krows:
+            if kp.get("head"):
+                story.append(Paragraph(_rich(kp.get("head"), True), st_sub))
+                story.append(Spacer(1, 3))
+            ncol = len(kcols)
+            tbl = _table([kcols] + krows, [avail_w / ncol] * ncol, right_from=1)
+            if tbl is not None:
+                story.append(tbl)
+                story.append(Spacer(1, 6))
+        exprs = so.get("expressions") or []
+        if exprs:
+            story.append(Paragraph(_rich(p.get("so_expr_head") or "解析表达式", True), st_sub))
+            story.append(Spacer(1, 3))
+            for e in exprs:
+                story.append(Paragraph(_esc(e), st_body))
+                story.append(Spacer(1, 2))
+        if so.get("note"):
+            story.append(Spacer(1, 4))
+            story.append(Paragraph(_esc(so.get("note")), st_note))
+
+    ph = p.get("phasor")
+    if want("phasor") and isinstance(ph, dict):
+        labels = ph.get("labels") or {}
+        story.extend(sec_head(ph.get("title") or p.get("ph_head") or "相量法与功率"))
+        vectors = ph.get("vectors") or []
+        if vectors:
+            story.append(Paragraph(_rich(labels.get("diagram") or "相量图", True), st_sub))
+            story.append(Spacer(1, 3))
+            story.append(_PhasorPlot(vectors, avail_w, font=_FONT))
+            legend = (labels.get("voltage") or "电压") + " / " + (labels.get("current") or "电流")
+            story.append(Paragraph(_esc(legend), st_caption))
+            story.append(Spacer(1, 8))
+        z = ph.get("z") or {}
+        if z:
+            story.append(Paragraph(_rich(labels.get("imp") or "阻抗与导纳", True), st_sub))
+            story.append(Spacer(1, 3))
+            zrows = [
+                ["R", _fmt_num(z.get("R")) + " Ω"],
+                ["X", _fmt_num(z.get("X")) + " Ω"],
+                ["|Z|", _fmt_num(z.get("mag")) + " Ω ∠" + _fmt_num(z.get("phase")) + "°"],
+                ["G", _fmt_num(z.get("G")) + " S"],
+                ["B", _fmt_num(z.get("B")) + " S"],
+            ]
+            story.append(_kv_table(zrows))
+            story.append(Spacer(1, 8))
+        pw = ph.get("power") or {}
+        if pw:
+            story.append(Paragraph(_rich(labels.get("power") or "功率三角形", True), st_sub))
+            story.append(Spacer(1, 3))
+            nature = pw.get("nature") or "resistive"
+            ntext = labels.get("natural") or nature
+            prow = [
+                ["P", _fmt_num(pw.get("P")) + " W"],
+                ["Q", _fmt_num(pw.get("Q")) + " var"],
+                ["S", _fmt_num(pw.get("S")) + " VA"],
+                ["pf", _fmt_num(pw.get("pf")) + "（" + str(ntext) + "）"],
+            ]
+            story.append(_kv_table(prow))
+            story.append(Spacer(1, 8))
+        corr = ph.get("pf_correction") or {}
+        if corr:
+            story.append(Paragraph(_rich(labels.get("pfcorr") or "功率因数补偿", True), st_sub))
+            story.append(Spacer(1, 3))
+            crow = [
+                [labels.get("target_pf") or "目标 pf", _fmt_num(corr.get("target_pf"))],
+                [labels.get("before") or "补偿前", _fmt_num(corr.get("pf1"))],
+                [labels.get("after") or "补偿后", _fmt_num(corr.get("pf2"))],
+                [labels.get("capacitor") or "补偿电容 C", _fmt_num(corr.get("C")) + " F"],
+                ["Qc", _fmt_num(corr.get("Qc")) + " var"],
+            ]
+            story.append(_kv_table(crow))
+            story.append(Spacer(1, 8))
+        mt = ph.get("max_power") or {}
+        if mt:
+            story.append(Paragraph(_rich(labels.get("maxpow") or "最大功率传输", True), st_sub))
+            story.append(Spacer(1, 3))
+            mrows = [
+                ["Uoc(rms)", _fmt_num(mt.get("Uoc")) + " V"],
+                ["Zi", _fmt_num(mt.get("ZiR")) + " + j" + _fmt_num(mt.get("ZiX")) + " Ω"],
+            ]
+            if mt.get("RL") is not None:
+                mrows.append([labels.get("conjugate") or "共轭匹配",
+                              "ZL=" + _fmt_num(mt.get("RL")) + " + j" + _fmt_num(mt.get("XL")) + " Ω"])
+            if mt.get("Pmax") is not None:
+                mrows.append(["Pmax", _fmt_num(mt.get("Pmax")) + " W"])
+            if mt.get("modRL") is not None:
+                mrows.append([labels.get("modmatch") or "模匹配",
+                              "RL=" + _fmt_num(mt.get("modRL")) + " Ω, P=" + _fmt_num(mt.get("modP")) + " W"])
+            story.append(_kv_table(mrows))
+            story.append(Spacer(1, 8))
+
     extras = p.get("extras") or []
     for ex in extras:
         if not isinstance(ex, dict):
@@ -1006,7 +1219,7 @@ def build_report_pdf(payload):
         canv.restoreState()
 
     canvasmaker = partial(_NumberedCanvas,
-                          footer_left=str(p.get("footer") or "莹川五号 · 电路分析系统"),
+                          footer_left=str(p.get("footer") or "莹川六号 · 电路分析系统"),
                           footer_page=p.get("page_text") or "Page {n} / {m}",
                           shape_fn=_shape)
 
@@ -1015,7 +1228,7 @@ def build_report_pdf(payload):
                             leftMargin=_MARGIN_X, rightMargin=_MARGIN_X,
                             topMargin=_TOP, bottomMargin=_MARGIN_Y,
                             title=str(p.get("title") or "电路分析报告"),
-                            author="Crystal Current V")
+                            author="Crystal Current VI")
     doc.build(story, onFirstPage=lambda c, d: None, onLaterPages=_on_later,
               canvasmaker=canvasmaker)
     return buf.getvalue()

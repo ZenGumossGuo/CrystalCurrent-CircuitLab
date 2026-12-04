@@ -30,6 +30,7 @@ class CircuitSolver:
     VSOURCE_TYPES = ('V', 'VCVS', 'CCVS')
     RESISTOR_TYPES = ('R', 'R0', 'RV', 'RV0')
     POT_TYPES = ('RP',)
+    SWITCH_TYPES = ('SW1', 'SW2')
 
     def __init__(self, components, ground_node):
         self.components = components
@@ -37,6 +38,7 @@ class CircuitSolver:
         self.pot_map = {}
 
         comps = self._expand_potentiometers(components)
+        comps = self._apply_switches(comps, 0.0)
         self.solve_components = comps
 
         nodes = set()
@@ -147,6 +149,48 @@ class CircuitSolver:
                 out.append({'id': seg_b, 'type': 'R', 'value': total * (1.0 - pos),
                             'node1': n3, 'node2': n2})
                 self.pot_map[cid] = (seg_a, seg_b, n1, n2)
+        return out
+
+    @staticmethod
+    def _switch_action(c, time):
+        """开关在 time 时刻的闭合关系：返回 (a, b) 表示 a-b 短接；None 表示断开。
+
+        SW1：f=0 断开，f≠0 闭合；
+        SW2：f=1 公共端接接头 1（node1-node2），f=-1 接接头 2（node1-node3），f=0 断开。
+        """
+        try:
+            fn = compile_component(c)
+            val = float(fn(time))
+        except (EvalError, TypeError, ValueError):
+            return None
+        except Exception:
+            return None
+        if not math.isfinite(val):
+            return None
+        n1, n2, n3 = c.get('node1'), c.get('node2'), c.get('node3')
+        if c.get('type') == 'SW1':
+            return (n1, n2) if abs(val) > 1e-9 else None
+        if abs(val - 1.0) <= 1e-9:
+            return (n1, n2)
+        if abs(val + 1.0) <= 1e-9:
+            return (n1, n3)
+        return None
+
+    def _apply_switches(self, components, time):
+        """按 time 时刻开关状态展开：闭合用 0V 电压源短接，断开直接移除。"""
+        out = []
+        for c in components:
+            if c.get('type') not in self.SWITCH_TYPES:
+                out.append(c)
+                continue
+            pair = self._switch_action(c, time)
+            if pair is None:
+                continue
+            a, b = pair
+            if a is None or b is None or a == b:
+                continue
+            out.append({'id': c.get('id'), 'type': 'V', 'value': 0.0,
+                        'node1': a, 'node2': b})
         return out
 
     def _lookup(self, cid):
@@ -811,6 +855,9 @@ def solve_circuit_mesh(components, ground_node, orientations=None, node_position
     if any(c.get('type') in CircuitSolver.POT_TYPES for c in comps):
         return _fallback('err.mesh.fallback_pot')
 
+    if any(c.get('type') in CircuitSolver.SWITCH_TYPES for c in comps):
+        return _fallback('err.mesh.fallback_switch')
+
     node_set = set()
     for c in comps:
         node_set.add(c['node1'])
@@ -1253,7 +1300,7 @@ def precheck(components, ground_node):
         node_users[ground_node] = 1
     for c in comps:
         nds = [c.get('node1'), c.get('node2')]
-        if c.get('type') in pot_types:
+        if c.get('type') in pot_types or c.get('type') == 'SW2':
             nds.append(c.get('node3'))
         for nd in nds:
             if nd is not None:
@@ -1273,6 +1320,15 @@ def precheck(components, ground_node):
     for c in comps:
         t, cid = c.get('type'), c.get('id')
         if t == 'GND':
+            continue
+        if t in CircuitSolver.SWITCH_TYPES:
+            for nd in ([c.get('node1'), c.get('node2')]
+                       + ([c.get('node3')] if t == 'SW2' else [])):
+                if nd is None:
+                    warnings.append(_err('err.solver.no_wire', cid))
+                    if cid is not None:
+                        bad.add(cid)
+                    break
             continue
         n1, n2 = c.get('node1'), c.get('node2')
         if n1 is None or n2 is None:
@@ -1342,7 +1398,7 @@ def precheck(components, ground_node):
         if c.get('type') == 'GND':
             continue
         nds = [c.get('node1'), c.get('node2')]
-        if c.get('type') in pot_types:
+        if c.get('type') in pot_types or c.get('type') == 'SW2':
             nds.append(c.get('node3'))
         for nd in nds:
             if nd is not None:

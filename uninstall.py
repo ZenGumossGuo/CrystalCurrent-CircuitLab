@@ -9,7 +9,7 @@ import winreg
 import webview
 
 APP_ID = 'CircuitLab'
-VERSION = '1.0.5'
+VERSION = '1.0.6'
 
 
 def _is_zh() -> bool:
@@ -30,7 +30,7 @@ _LANG = 'zh' if _is_zh() else 'en'
 _C = {
     'zh': {
         'lang': 'zh-CN',
-        'app_name': '莹川五号',
+        'app_name': '莹川六号',
         'uninst_tag': '卸载',
         'confirm_title': '确定要卸载 <em>__NAME__</em> 吗？',
         'path_label': '安装位置：',
@@ -48,7 +48,7 @@ _C = {
     },
     'en': {
         'lang': 'en',
-        'app_name': 'Crystal Current V',
+        'app_name': 'Crystal Current VI',
         'uninst_tag': 'Uninstall',
         'confirm_title': 'Uninstall <em>__NAME__</em>?',
         'path_label': 'Install location: ',
@@ -75,7 +75,8 @@ def _t(key: str, *args) -> str:
 APP_NAME = _C[_LANG]['app_name']
 REG_PATH = 'Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\' + APP_ID
 MAIN_EXE = 'CircuitLab.exe'
-SHORTCUT_NAMES = ('莹川五号.lnk', 'Crystal Current V.lnk',
+SHORTCUT_NAMES = ('莹川六号.lnk', 'Crystal Current VI.lnk',
+                  '莹川五号.lnk', 'Crystal Current V.lnk',
                   'APIKey 设置.lnk', 'APIKey Settings.lnk')
 WIN_W, WIN_H = 960, 640
 

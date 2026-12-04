@@ -37,10 +37,10 @@ function parseEng(str) {
 // 元件类型名（i18n）
 const TYPE_NAME_KEY = { R:"lib.R", R0:"lib.R0", RV:"lib.RV", RV0:"lib.RV0", RP:"lib.RP", V:"lib.V", I:"lib.I", VCVS:"lib.VCVS",
   VCCS:"lib.VCCS", CCVS:"lib.CCVS", CCCS:"lib.CCCS", GND:"lib.GND", OC:"lib.OC",
-  C:"lib.C", L:"lib.L" };
+  C:"lib.C", L:"lib.L", SW1:"lib.SW1", SW2:"lib.SW2" };
 const TYPE_TITLE_KEY = { R:"lib.R.title", R0:"lib.R0.title", RV:"lib.RV.title", RV0:"lib.RV0.title", RP:"lib.RP.title", V:"lib.V.title", I:"lib.I.title",
   VCVS:"lib.VCVS.title", VCCS:"lib.VCCS.title", CCVS:"lib.CCVS.title", CCCS:"lib.CCCS.title",
-  GND:"lib.GND.title", OC:"lib.OC.title", C:"lib.C.title", L:"lib.L.title" };
+  GND:"lib.GND.title", OC:"lib.OC.title", C:"lib.C.title", L:"lib.L.title", SW1:"lib.SW1.title", SW2:"lib.SW2.title" };
 
 // 示例电路库：载入后可自由编辑（坐标为网格 24 的倍数）
 const EXAMPLES = [
@@ -228,6 +228,117 @@ const EXAMPLES = [
         { id: "W1", a: { comp: "V1", pin: 0 }, b: { comp: "R1", pin: 0 } },
         { id: "W2", a: { comp: "R1", pin: 1 }, b: { comp: "L1", pin: 0 } },
         { id: "W3", a: { comp: "L1", pin: 1 }, b: { comp: "V1", pin: 1 } }
+      ]
+    }
+  },
+  {
+    name_key: "ex.sorlc_od.name",
+    desc_key: "ex.sorlc_od.desc",
+    data: {
+      components: [
+        { id: "V1", type: "V", cx: 216, cy: 288, rot: 2, len: 2, clen: 1, value: 1 },
+        { id: "R1", type: "R", cx: 360, cy: 288, rot: 2, len: 2, clen: 1, value: 5 },
+        { id: "L1", type: "L", cx: 504, cy: 288, rot: 2, len: 2, clen: 1, value: 1 },
+        { id: "C1", type: "C", cx: 648, cy: 288, rot: 2, len: 2, clen: 1, value: 1 },
+        { id: "GND1", type: "GND", cx: 216, cy: 336, rot: 2, len: 2, clen: 1, value: 0 }
+      ],
+      wires: [
+        { id: "W1", a: { comp: "V1", pin: 0 }, b: { comp: "R1", pin: 0 } },
+        { id: "W2", a: { comp: "R1", pin: 1 }, b: { comp: "L1", pin: 0 } },
+        { id: "W3", a: { comp: "L1", pin: 1 }, b: { comp: "C1", pin: 0 } },
+        { id: "W4", a: { comp: "C1", pin: 1 }, b: { comp: "V1", pin: 1 } }
+      ]
+    }
+  },
+  {
+    name_key: "ex.sorlc_crit.name",
+    desc_key: "ex.sorlc_crit.desc",
+    data: {
+      components: [
+        { id: "V1", type: "V", cx: 216, cy: 288, rot: 2, len: 2, clen: 1, value: 1 },
+        { id: "R1", type: "R", cx: 360, cy: 288, rot: 2, len: 2, clen: 1, value: 2 },
+        { id: "L1", type: "L", cx: 504, cy: 288, rot: 2, len: 2, clen: 1, value: 1 },
+        { id: "C1", type: "C", cx: 648, cy: 288, rot: 2, len: 2, clen: 1, value: 1 },
+        { id: "GND1", type: "GND", cx: 216, cy: 336, rot: 2, len: 2, clen: 1, value: 0 }
+      ],
+      wires: [
+        { id: "W1", a: { comp: "V1", pin: 0 }, b: { comp: "R1", pin: 0 } },
+        { id: "W2", a: { comp: "R1", pin: 1 }, b: { comp: "L1", pin: 0 } },
+        { id: "W3", a: { comp: "L1", pin: 1 }, b: { comp: "C1", pin: 0 } },
+        { id: "W4", a: { comp: "C1", pin: 1 }, b: { comp: "V1", pin: 1 } }
+      ]
+    }
+  },
+  {
+    name_key: "ex.sorlc_ud.name",
+    desc_key: "ex.sorlc_ud.desc",
+    data: {
+      components: [
+        { id: "V1", type: "V", cx: 216, cy: 288, rot: 2, len: 2, clen: 1, value: 1 },
+        { id: "R1", type: "R", cx: 360, cy: 288, rot: 2, len: 2, clen: 1, value: 1 },
+        { id: "L1", type: "L", cx: 504, cy: 288, rot: 2, len: 2, clen: 1, value: 1 },
+        { id: "C1", type: "C", cx: 648, cy: 288, rot: 2, len: 2, clen: 1, value: 1 },
+        { id: "GND1", type: "GND", cx: 216, cy: 336, rot: 2, len: 2, clen: 1, value: 0 }
+      ],
+      wires: [
+        { id: "W1", a: { comp: "V1", pin: 0 }, b: { comp: "R1", pin: 0 } },
+        { id: "W2", a: { comp: "R1", pin: 1 }, b: { comp: "L1", pin: 0 } },
+        { id: "W3", a: { comp: "L1", pin: 1 }, b: { comp: "C1", pin: 0 } },
+        { id: "W4", a: { comp: "C1", pin: 1 }, b: { comp: "V1", pin: 1 } }
+      ]
+    }
+  },
+  {
+    name_key: "ex.sorlc_und.name",
+    desc_key: "ex.sorlc_und.desc",
+    data: {
+      components: [
+        { id: "I1", type: "I", cx: 216, cy: 288, rot: 2, len: 2, clen: 1, value: 1 },
+        { id: "L1", type: "L", cx: 360, cy: 288, rot: 2, len: 2, clen: 1, value: 1 },
+        { id: "C1", type: "C", cx: 504, cy: 288, rot: 2, len: 2, clen: 1, value: 1 },
+        { id: "GND1", type: "GND", cx: 216, cy: 336, rot: 2, len: 2, clen: 1, value: 0 }
+      ],
+      wires: [
+        { id: "W1", a: { comp: "I1", pin: 0 }, b: { comp: "L1", pin: 0 } },
+        { id: "W2", a: { comp: "I1", pin: 0 }, b: { comp: "C1", pin: 0 } },
+        { id: "W3", a: { comp: "L1", pin: 1 }, b: { comp: "I1", pin: 1 } },
+        { id: "W4", a: { comp: "C1", pin: 1 }, b: { comp: "I1", pin: 1 } }
+      ]
+    }
+  },
+  {
+    name_key: "ex.pfc.name",
+    desc_key: "ex.pfc.desc",
+    data: {
+      components: [
+        { id: "V1", type: "V", cx: 216, cy: 288, rot: 2, len: 2, clen: 1, value: 10 },
+        { id: "R1", type: "R", cx: 360, cy: 288, rot: 2, len: 2, clen: 1, value: 6 },
+        { id: "L1", type: "L", cx: 504, cy: 288, rot: 2, len: 2, clen: 1, value: 0.025465 },
+        { id: "GND1", type: "GND", cx: 216, cy: 336, rot: 2, len: 2, clen: 1, value: 0 }
+      ],
+      wires: [
+        { id: "W1", a: { comp: "V1", pin: 0 }, b: { comp: "R1", pin: 0 } },
+        { id: "W2", a: { comp: "R1", pin: 1 }, b: { comp: "L1", pin: 0 } },
+        { id: "W3", a: { comp: "L1", pin: 1 }, b: { comp: "V1", pin: 1 } }
+      ]
+    }
+  },
+  {
+    name_key: "ex.cmatch.name",
+    desc_key: "ex.cmatch.desc",
+    data: {
+      components: [
+        { id: "V1", type: "V", cx: 216, cy: 288, rot: 2, len: 2, clen: 1, value: 10 },
+        { id: "R1", type: "R", cx: 360, cy: 288, rot: 2, len: 2, clen: 1, value: 4 },
+        { id: "L1", type: "L", cx: 504, cy: 288, rot: 2, len: 2, clen: 1, value: 0.009549 },
+        { id: "R2", type: "R", cx: 648, cy: 288, rot: 2, len: 2, clen: 1, value: 5 },
+        { id: "GND1", type: "GND", cx: 216, cy: 336, rot: 2, len: 2, clen: 1, value: 0 }
+      ],
+      wires: [
+        { id: "W1", a: { comp: "V1", pin: 0 }, b: { comp: "R1", pin: 0 } },
+        { id: "W2", a: { comp: "R1", pin: 1 }, b: { comp: "L1", pin: 0 } },
+        { id: "W3", a: { comp: "L1", pin: 1 }, b: { comp: "R2", pin: 0 } },
+        { id: "W4", a: { comp: "R2", pin: 1 }, b: { comp: "V1", pin: 1 } }
       ]
     }
   }
@@ -552,7 +663,7 @@ window.addEventListener("DOMContentLoaded", () => {
   }
 
   function bindSrcFunc(comp) {
-    if (!(comp.type === "V" || comp.type === "I")) return;
+    if (!(comp.type === "V" || comp.type === "I" || isSwitchType(comp.type))) return;
     if ((comp.mode || "const") !== "func") return;
     renderFuncParams(srcFuncSpec(comp));
     const debounce = fn => {
@@ -639,7 +750,7 @@ window.addEventListener("DOMContentLoaded", () => {
       const solveBlocked = comp.solve_param ? "disabled" : "";
       html += `<div class="field"><label class="target-cb"><input type="checkbox" id="set-target" ${comp.target ? "checked" : ""} ${solveBlocked}> ${t("settings.target")}</label></div>`;
     }
-    if (type !== "GND" && type !== "OC") {
+    if (type !== "GND" && type !== "OC" && !isSwitchType(type)) {
       const targetBlocked = comp.target ? "disabled" : "";
       html += `<div class="field"><label class="solve-cb"><input type="checkbox" id="set-solve" ${comp.solve_param ? "checked" : ""} ${targetBlocked}> ${t("settings.solve_param")}</label></div>`;
     }
@@ -656,7 +767,7 @@ window.addEventListener("DOMContentLoaded", () => {
       }
       html += '</div>';
     }
-    if (comp.solve_param && type !== "GND" && type !== "OC") {
+    if (comp.solve_param && type !== "GND" && type !== "OC" && !isSwitchType(type)) {
       const kt = comp.known_type || "comp_voltage";
       const knownOpts = (kt === "node_voltage")
         ? cc.computeNodes().nodeCenters.map(n => `<option value="${n.id}">${n.id}</option>`).join("")
@@ -691,6 +802,10 @@ window.addEventListener("DOMContentLoaded", () => {
         <input type="number" step="1" min="1" max="12" id="set-len" value="${comp.len||2}"></div>`;
       html += '<div class="placeholder">' + t("settings.oc_desc") + '</div>';
     } else {
+      if (isSwitchType(type)) {
+        html += `<div class="hint-line">${t(type === "SW1" ? "settings.sw1_desc" : "settings.sw2_desc")}</div>`;
+        html += srcFuncEditorHtml(comp);
+      } else {
       if (["R","RV","RP","V","I","C","L","VCVS","VCCS","CCVS","CCCS","OC"].includes(type)) {
         const flipLabel = (type === "R" || type === "RV" || type === "RP" || type === "C") ? t("settings.flip_polar") : t("settings.flip_dir");
         html += `<button class="flip-btn" id="set-flip">${flipLabel}</button>`;
@@ -784,6 +899,7 @@ window.addEventListener("DOMContentLoaded", () => {
       if (isR0) {
         const dr = comp.define_ref_current ? "checked" : "";
         html += `<div class="field"><label><input type="checkbox" id="set-define-refi" ${dr}> ${t("settings.ref_current")}</label></div>`;
+      }
       }
     }
     body.innerHTML = html;
@@ -984,14 +1100,14 @@ window.addEventListener("DOMContentLoaded", () => {
     'node1', 'node2', 'node3', 'pos', 'control_component', 'control_nodes',
     'flip', 'target', 'solve_param', 'known_type', 'known_id', 'known_value',
     'precision', 'define_assoc', 'assoc_mode', 'define_ref_current',
-    'target_quantities', 'target_names'];
+    'target_quantities', 'target_names', 'func'];
   const QR_DEF = {
     rot: 0, len: 2, clen: 1, phase: 0, pos: 0.5, target: false, solve_param: false,
     flip: false, known_type: 'comp_voltage', known_id: '', known_value: 0,
     precision: 6, define_assoc: false, assoc_mode: 'associated',
     define_ref_current: false, node1: null, node2: null, node3: null,
     control_component: null, control_nodes: null, target_quantities: [],
-    target_names: { voltage: '', current: '', power: '' }
+    target_names: { voltage: '', current: '', power: '' }, func: null
   };
 
   function qrPackComp(c) {
@@ -1163,52 +1279,65 @@ window.addEventListener("DOMContentLoaded", () => {
   function reportImage() {
     const old = cc.printMode, oldDpr = cc.dpr;
     const oldW = cc.canvas.width, oldH = cc.canvas.height;
-    const RS = 3;
-    cc.printMode = true;
-    cc.dpr = oldDpr * RS;
-    cc.canvas.width = Math.round(cc.w * cc.dpr);
-    cc.canvas.height = Math.round(cc.h * cc.dpr);
-    cc.render();
-    const src = cc.canvas;
-    const W = src.width, H = src.height;
-    const ctx = src.getContext("2d");
-    const d = ctx.getImageData(0, 0, W, H).data;
-    let x0 = W, y0 = H, x1 = -1, y1 = -1;
-    for (let y = 0; y < H; y++) {
-      const row = y * W * 4;
-      for (let x = 0; x < W; x++) {
-        const i = row + x * 4;
-        if (d[i] < 200 || d[i + 1] < 200 || d[i + 2] < 200) {
-          if (x < x0) x0 = x;
-          if (x > x1) x1 = x;
-          if (y < y0) y0 = y;
-          if (y > y1) y1 = y;
+    try {
+      let RS = 3;
+      const targetPx = 12e6;
+      const area = cc.w * cc.h * oldDpr * oldDpr;
+      if (area * RS * RS > targetPx) RS = Math.max(1, Math.sqrt(targetPx / area));
+      cc.printMode = true;
+      cc.dpr = oldDpr * RS;
+      cc.canvas.width = Math.round(cc.w * cc.dpr);
+      cc.canvas.height = Math.round(cc.h * cc.dpr);
+      cc.render();
+      const src = cc.canvas;
+      const W = src.width, H = src.height;
+      const ctx = src.getContext("2d");
+      const d = ctx.getImageData(0, 0, W, H).data;
+      const TH = 235;
+      let x0 = W, y0 = H, x1 = -1, y1 = -1, hit = 0;
+      for (let y = 0; y < H; y++) {
+        const row = y * W * 4;
+        for (let x = 0; x < W; x++) {
+          const i = row + x * 4;
+          if (d[i] < TH || d[i + 1] < TH || d[i + 2] < TH) {
+            hit++;
+            if (x < x0) x0 = x;
+            if (x > x1) x1 = x;
+            if (y < y0) y0 = y;
+            if (y > y1) y1 = y;
+          }
         }
       }
-    }
-    let out = src;
-    if (x1 >= x0 && y1 >= y0) {
-      const pad = 18 * RS;
-      x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
-      x1 = Math.min(W - 1, x1 + pad); y1 = Math.min(H - 1, y1 + pad);
-      const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
-      if (cw < W || ch < H) {
-        const t = document.createElement("canvas");
-        t.width = cw; t.height = ch;
-        const tc = t.getContext("2d");
-        tc.fillStyle = "#ffffff";
-        tc.fillRect(0, 0, cw, ch);
-        tc.drawImage(src, x0, y0, cw, ch, 0, 0, cw, ch);
-        out = t;
+      if (hit / (W * H) < 0.005) return null;
+      let out = src;
+      if (x1 >= x0 && y1 >= y0) {
+        const pad = 18 * RS;
+        x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
+        x1 = Math.min(W - 1, x1 + pad); y1 = Math.min(H - 1, y1 + pad);
+        const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+        if (cw < W || ch < H) {
+          const t = document.createElement("canvas");
+          t.width = cw; t.height = ch;
+          const tc = t.getContext("2d");
+          tc.fillStyle = "#ffffff";
+          tc.fillRect(0, 0, cw, ch);
+          tc.drawImage(src, x0, y0, cw, ch, 0, 0, cw, ch);
+          out = t;
+        }
       }
+      const img = out.toDataURL("image/png");
+      if (!img || img.length < 200) return null;
+      return img;
+    } catch (err) {
+      console.warn("[report] 电路图生成失败", err);
+      return null;
+    } finally {
+      cc.printMode = old;
+      cc.dpr = oldDpr;
+      cc.canvas.width = oldW;
+      cc.canvas.height = oldH;
+      cc.render();
     }
-    const img = out.toDataURL("image/png");
-    cc.printMode = old;
-    cc.dpr = oldDpr;
-    cc.canvas.width = oldW;
-    cc.canvas.height = oldH;
-    cc.render();
-    return img;
   }
 
   // 报告数据收集（HTML / PDF 共用）
@@ -1264,7 +1393,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
 
   const PDF_SECS = ["meta", "figure", "nodes", "components", "targets", "power", "mesh", "warnings", "trgen",
-    "query", "equiv", "theorem", "varmax", "inverse"];
+    "second_order", "phasor", "query", "equiv", "theorem", "varmax", "inverse"];
   const PDF_SECS_KEY = "circuitlab_pdf_sections";
 
   function pdfSectionReady(k) {
@@ -1276,6 +1405,8 @@ window.addEventListener("DOMContentLoaded", () => {
     if (k === "mesh") return !!(lastResult && lastResult.res &&
       Object.keys(lastResult.res.mesh_currents || {}).length);
     if (k === "trgen") return !!(lastTrg && lastTrg.ok);
+    if (k === "second_order") return !!(lastSoRes && lastSoRes.ok);
+    if (k === "phasor") return !!(lastPhBundle);
     return true;
   }
 
@@ -1564,6 +1695,133 @@ window.addEventListener("DOMContentLoaded", () => {
     };
   }
 
+  function collectSecondOrderPdf() {
+    const res = lastSoRes;
+    if (!res || !res.ok) return null;
+    const d = res.damping || {};
+    const roots = Array.isArray(d.roots) ? d.roots : [];
+    const rootText = roots.map(r => {
+      if (r == null) return "";
+      if (typeof r === "number") return fmt(r);
+      if (typeof r === "object") {
+        const re = fmt(r.re != null ? r.re : 0);
+        const im = r.im != null ? Number(r.im) : 0;
+        if (Math.abs(im) < 1e-12) return re;
+        return re + (im >= 0 ? " + j" : " − j") + fmt(Math.abs(im));
+      }
+      return String(r);
+    }).filter(Boolean).join(" , ");
+    const params = [
+      [t("so.damping_type"), d.type ? t("so.damping." + d.type) : "—"],
+      ["α", fmt(d.alpha)],
+      ["ω₀", fmt(d.omega0)],
+      ["ωd", fmt(d.omega_d)],
+      [t("so.zeta"), d.zeta == null ? "—" : fmt(d.zeta)],
+      [t("so.roots"), rootText || "—"],
+    ];
+    const list = res.series || [];
+    const groups = {};
+    list.forEach((s, i) => {
+      const u = s.unit || "";
+      if (!groups[u]) groups[u] = [];
+      groups[u].push({
+        name: (s.label || s.key) + (u ? " (" + u + ")" : ""),
+        color: trgColor(i),
+        values: s.values || [],
+      });
+    });
+    const charts = Object.keys(groups).map(u => ({ title: u, series: groups[u] }));
+    const cols = ["t"].concat(list.map(s => (s.label || s.key) + (s.unit ? " (" + s.unit + ")" : "")));
+    const rows = (res.key_points || []).map(kp => {
+      const row = [fmtTime(kp.t)];
+      list.forEach(s => {
+        const v = kp.values ? kp.values[s.key] : null;
+        row.push(v == null ? "" : fmt(v));
+      });
+      return row;
+    });
+    const exp = res.expression || {};
+    const exprs = Object.keys(exp).filter(k => k !== "note").map(k => exp[k]);
+    return {
+      title: t("pdf.opt_second_order"),
+      ok: true,
+      order: res.order,
+      damping: d,
+      params: params,
+      t: res.t || [],
+      charts: charts,
+      keypoint: { head: t("so.key_points"), cols: cols, rows: rows },
+      expressions: exprs,
+      note: exp.note || "",
+    };
+  }
+
+  function collectPhasorPdf() {
+    const b = lastPhBundle;
+    if (!b) return null;
+    const z = b.z, p = b.p, m = b.m, ac = b.ac;
+    const vectors = [];
+    if (ac && ac.ok) {
+      for (const c of (ac.components || [])) {
+        if (c.type === "R" || c.type === "L" || c.type === "C") {
+          if (c.voltage && c.voltage.mag != null) {
+            vectors.push({ label: "U(" + dispId(c.id) + ")", mag: c.voltage.mag, phase: c.voltage.phase, kind: "U" });
+          }
+          if (c.current && c.current.mag != null) {
+            vectors.push({ label: "I(" + dispId(c.id) + ")", mag: c.current.mag, phase: c.current.phase, kind: "I" });
+          }
+        }
+      }
+    }
+    const pc = (p && p.ok && p.pf_correction && p.pf_correction.ok) ? p.pf_correction : null;
+    return {
+      title: t("pdf.opt_phasor"),
+      freq: b.freq,
+      nodeA: b.nodeA,
+      nodeB: b.nodeB,
+      vectors: vectors,
+      z: (z && z.ok) ? {
+        R: z.Z.R, X: z.Z.X, mag: z.Z.mag, phase: z.Z.phase, G: z.Y.G, B: z.Y.B,
+      } : null,
+      power: (p && p.ok) ? {
+        P: p.P, Q: p.Q, S: p.S, pf: p.pf, nature: p.nature, pf_angle: p.pf_angle,
+      } : null,
+      pf_correction: pc ? {
+        target_pf: pc.target_pf,
+        pf1: pc.pf1,
+        pf2: (pc.after && pc.after.pf2 != null) ? pc.after.pf2 : pc.pf1,
+        C: pc.C,
+        Qc: pc.Qc,
+      } : null,
+      max_power: (m && m.ok) ? {
+        Uoc: m.U_oc && m.U_oc.rms,
+        ZiR: m.Z_i && m.Z_i.R,
+        ZiX: m.Z_i && m.Z_i.X,
+        RL: m.conj_match && m.conj_match.RL,
+        XL: m.conj_match && m.conj_match.XL,
+        Pmax: m.conj_match && m.conj_match.P_max,
+        modRL: m.mod_match && m.mod_match.RL,
+        modP: m.mod_match && m.mod_match.P,
+      } : null,
+      labels: {
+        diagram: t("ph.phasor_diagram"),
+        imp: t("ph.impedance"),
+        power: t("ph.power_triangle"),
+        pfcorr: t("ph.pf_correction"),
+        maxpow: t("ph.max_power"),
+        voltage: t("ph.voltage"),
+        current: t("ph.current"),
+        conjugate: t("ph.conjugate_match"),
+        modmatch: t("ph.mod_match"),
+        natural: t("ph.nature." + ((p && p.nature) || "resistive")),
+        target_pf: t("ph.target_pf"),
+        before: t("ph.before"),
+        after: t("ph.after"),
+        capacitor: t("ph.capacitor"),
+      },
+    };
+  }
+
   function openPdfDialog() {
     if (!lastResult || !lastResult.res) { setStatus(t("status.report_need_calc"), "err"); return; }
     const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
@@ -1628,6 +1886,10 @@ window.addEventListener("DOMContentLoaded", () => {
         sections: sec,
         transient_gen: sec.trgen ? collectTrgenPdf() : null,
         trgen_head: t("pdf.opt_trgen"),
+        second_order: sec.second_order ? collectSecondOrderPdf() : null,
+        phasor: sec.phasor ? collectPhasorPdf() : null,
+        so_head: t("pdf.opt_second_order"),
+        ph_head: t("pdf.opt_phasor"),
         extras: collectExtras(sec),
         kpis: [
           { label: t("pdf.kpi_time"), value: r.when },
@@ -2144,8 +2406,9 @@ window.addEventListener("DOMContentLoaded", () => {
     revealResults();
     const data = cc.getCircuitData();
     const el = $("result-ac");
-    if (!data.components.length) { setStatus(t("status.empty"), "err"); return; }
+    if (!data.components.length) { notifyEmptyCircuit(); return; }
     const freq = Number($("ac-freq").value);
+    showResultEmpty(false);
     el.innerHTML = '<div class="placeholder">' + t("status.computing") + '</div>';
     try {
       const r = await apiPost("/api/ac", {
@@ -2192,6 +2455,8 @@ window.addEventListener("DOMContentLoaded", () => {
     }
     transInitHint();
     refreshTransGenOptions();
+    refreshSoOptions();
+    refreshPhOptions();
   }
 
   function fmtTime(sec) {
@@ -2223,7 +2488,7 @@ window.addEventListener("DOMContentLoaded", () => {
     yMin -= pad; yMax += pad;
     const X = t => L + (W - L - R) * Math.min(1, Math.max(0, t / tEnd));
     const Y = y => T + (H - T - B) * (1 - (y - yMin) / (yMax - yMin));
-    let g = '<svg class="tr-chart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">';
+    let g = '<svg class="tr-chart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet">';
     for (let k = 0; k <= 2; k++) {
       const yv = yMin + (yMax - yMin) * k / 2;
       const py = Y(yv).toFixed(1);
@@ -2291,13 +2556,14 @@ window.addEventListener("DOMContentLoaded", () => {
     revealResults();
     const data = cc.getCircuitData();
     const el = $("result-transient");
-    if (!data.components.length) { setStatus(t("status.empty"), "err"); return; }
+    if (!data.components.length) { notifyEmptyCircuit(); return; }
     const sel = $("trans-comp");
     if (sel && sel.disabled) {
       el.innerHTML = '<div class="err-line">✕ ' + t("tr.none") + '</div>';
       setStatus(t("status.transient_fail"), "err");
       return;
     }
+    showResultEmpty(false);
     el.innerHTML = '<div class="placeholder">' + t("status.computing") + '</div>';
     try {
       const r = await apiPost("/api/transient", {
@@ -2312,6 +2578,484 @@ window.addEventListener("DOMContentLoaded", () => {
     } catch (e) {
       el.innerHTML = '<div class="err-line">' + t("status.network_error") + '</div>';
       setStatus(t("status.network_error"), "err");
+    }
+  }
+
+  // ── 二阶动态电路 ──
+  let lastSoRes = null;
+  let lastSoKey = null;
+
+  function soNum(v, dflt) {
+    const n = Number(v);
+    return isFinite(n) ? n : dflt;
+  }
+
+  function soStorages() {
+    return cc.components.filter(c => c.type === "C" || c.type === "L");
+  }
+
+  function soParam(k, v) {
+    return '<div class="so-param"><span>' + k + '</span><b>' + v + '</b></div>';
+  }
+
+  function readSoInitial() {
+    const out = {};
+    const box = $("so-initial-list");
+    if (!box) return out;
+    box.querySelectorAll("input[data-id]").forEach(inp => {
+      const n = Number(inp.value);
+      if (isFinite(n)) out[inp.getAttribute("data-id")] = n;
+    });
+    return out;
+  }
+
+  function refreshSoOptions() {
+    const src = $("so-source");
+    if (src) {
+      const prev = src.value;
+      const list = cc.components.filter(c => c.type === "V" || c.type === "I");
+      src.innerHTML = list.length
+        ? list.map(c => '<option value="' + c.id + '">' + dispId(c.id) + ' (' + c.type + ')</option>').join("")
+        : '<option value="">' + t("so.no_source") + '</option>';
+      if (list.some(c => c.id === prev)) src.value = prev;
+    }
+    const box = $("so-initial-list");
+    if (!box) return;
+    const prevVals = {};
+    box.querySelectorAll("input[data-id]").forEach(inp => {
+      prevVals[inp.getAttribute("data-id")] = inp.value;
+    });
+    const list = soStorages();
+    box.innerHTML = list.length ? list.map(c => {
+      const isC = c.type === "C";
+      const sym = isC ? "u_C(0+) / V" : "i_L(0+) / A";
+      const v = prevVals[c.id] != null ? prevVals[c.id] : "0";
+      return '<div class="so-init-row"><span>' + dispId(c.id) + ' · ' + sym + '</span>' +
+        '<input class="scan-input so-init-in" data-id="' + c.id + '" value="' + v + '"></div>';
+    }).join("") : '<div class="hint-line">' + t("so.no_storage") + '</div>';
+  }
+
+  function renderDampingBadge(type, zeta) {
+    const el = $("so-badge");
+    if (!el) return;
+    const map = {
+      overdamped: ["overdamped", "so.damping.overdamped"],
+      critical: ["critical", "so.damping.critical"],
+      underdamped: ["underdamped", "so.damping.underdamped"],
+      undamped: ["undamped", "so.damping.undamped"],
+    };
+    const m = map[type];
+    if (!m) { el.className = "so-badge"; el.innerHTML = ""; return; }
+    el.className = "so-badge " + m[0];
+    const zv = (zeta == null) ? "" : " ζ=" + fmt(zeta);
+    el.innerHTML = "<i></i><span>" + t(m[1]) + zv + "</span>";
+  }
+
+  function drawSecondOrderCurve(res, key) {
+    const list = res.series || [];
+    const s = list.find(x => x.key === key) || list[0];
+    const ts = res.t || [];
+    if (!s || ts.length < 2) return "";
+    const vs = (s.values || []).map(v => (v == null ? 0 : v));
+    const W = 480, H = 230, L = 58, R = 14, T = 16, B = 34;
+    const tEnd = ts[ts.length - 1] || 1;
+    let yMin = Infinity, yMax = -Infinity;
+    for (const v of vs) { if (v < yMin) yMin = v; if (v > yMax) yMax = v; }
+    if (!isFinite(yMin) || !isFinite(yMax)) return "";
+    if (Math.abs(yMax - yMin) < 1e-12) { yMin -= 1; yMax += 1; }
+    const pad = (yMax - yMin) * 0.15;
+    yMin -= pad; yMax += pad;
+    const X = tt => L + (W - L - R) * Math.min(1, Math.max(0, tt / tEnd));
+    const Y = y => T + (H - T - B) * (1 - (y - yMin) / (yMax - yMin));
+    let g = '<svg class="so-chart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet">';
+    for (let k = 0; k <= 4; k++) {
+      const yv = yMin + (yMax - yMin) * k / 4;
+      const py = Y(yv).toFixed(1);
+      g += '<line x1="' + L + '" y1="' + py + '" x2="' + (W - R) + '" y2="' + py + '" class="so-chart-grid"/>';
+      g += '<text x="' + (L - 6) + '" y="' + (Y(yv) + 3.5).toFixed(1) + '" class="so-chart-ax" text-anchor="end">' + fmt(yv) + '</text>';
+    }
+    const idx = list.indexOf(s);
+    const steady = (res.steady || [])[idx];
+    if (steady != null) {
+      const py = Y(steady).toFixed(1);
+      g += '<line x1="' + L + '" y1="' + py + '" x2="' + (W - R) + '" y2="' + py + '" class="so-chart-steady"/>';
+      g += '<text x="' + (W - R - 2) + '" y="' + (Y(steady) - 4).toFixed(1) + '" class="so-chart-ax" text-anchor="end">∞ ' + fmt(steady) + '</text>';
+    }
+    const env = res.envelope;
+    if (env && env.decay != null && env.decay > 0 && (env.curves || []).indexOf(s.key) >= 0) {
+      const base = steady != null ? steady : 0;
+      const amp = Math.abs(vs[0] - base) || Math.abs(vs[0]) || 1;
+      const stride = Math.max(1, Math.floor(ts.length / 120));
+      const up = [], dn = [];
+      for (let i = 0; i < ts.length; i += stride) {
+        const e = amp * Math.exp(-env.decay * ts[i]);
+        up.push(X(ts[i]).toFixed(1) + ',' + Y(base + e).toFixed(1));
+        dn.push(X(ts[i]).toFixed(1) + ',' + Y(base - e).toFixed(1));
+      }
+      g += '<polyline points="' + up.join(' ') + '" class="so-chart-env"/>';
+      g += '<polyline points="' + dn.join(' ') + '" class="so-chart-env"/>';
+    }
+    const stride = Math.max(1, Math.floor(vs.length / 800));
+    const pts = [];
+    for (let i = 0; i < vs.length; i += stride) pts.push(X(ts[i]).toFixed(1) + ',' + Y(vs[i]).toFixed(1));
+    g += '<polyline points="' + pts.join(' ') + '" class="so-chart-curve"/>';
+    for (const kp of (res.key_points || [])) {
+      const val = kp.values ? kp.values[s.key] : null;
+      if (val == null) continue;
+      g += '<circle cx="' + X(kp.t).toFixed(1) + '" cy="' + Y(val).toFixed(1) + '" r="2.8" class="so-chart-dot"/>';
+    }
+    g += '<line x1="' + L + '" y1="' + (H - B) + '" x2="' + (W - R) + '" y2="' + (H - B) + '" class="so-chart-axis"/>';
+    g += '<line x1="' + L + '" y1="' + T + '" x2="' + L + '" y2="' + (H - B) + '" class="so-chart-axis"/>';
+    g += '<text x="' + (W - R) + '" y="' + (H - B + 15) + '" class="so-chart-ax" text-anchor="end">' + fmtTime(tEnd) + '</text>';
+    g += '<text x="' + L + '" y="' + (H - B + 15) + '" class="so-chart-ax" text-anchor="middle">0</text>';
+    g += '<text x="' + (L - 6) + '" y="' + (T + 10) + '" class="so-chart-ax" text-anchor="end">' + (s.label || s.key) + ' / ' + s.unit + '</text>';
+    g += '</svg>';
+    return g;
+  }
+
+  function renderSecondOrderPanel(res) {
+    const el = $("result-second-order");
+    const sum = $("so-summary");
+    if (!el) return;
+    if (!res.ok) {
+      renderDampingBadge(null, null);
+      if (sum) sum.innerHTML = '<span class="err-line">' + t("so.fail") + '</span>';
+      el.innerHTML = warnLines(res.warnings || res.warnings) + errLines(res.errors);
+      return;
+    }
+    const d = res.damping || {};
+    renderDampingBadge(d.type, d.zeta);
+    if (sum) {
+      sum.innerHTML = '<b>' + t("so.order") + ' ' + res.order + '</b>' +
+        ' · α=' + fmt(d.alpha) + ' · ω₀=' + fmt(d.omega0) +
+        ' · ζ=' + (d.zeta == null ? "—" : fmt(d.zeta));
+    }
+    let html = warnLines(res.warnings || []);
+    html += '<div class="so-param-grid">' +
+      soParam("α", fmt(d.alpha)) +
+      soParam("ω₀", fmt(d.omega0)) +
+      soParam("ωd", fmt(d.omega_d)) +
+      soParam(t("so.zeta"), d.zeta == null ? "—" : fmt(d.zeta)) +
+      '</div>';
+    const list = res.series || [];
+    if (list.length) {
+      html += '<div class="scan-row"><select id="so-var" class="method-select">' +
+        list.map(s => '<option value="' + s.key + '">' + (s.label || s.key) + ' / ' + s.unit + '</option>').join("") +
+        '</select></div>';
+      html += '<div class="so-chart-wrap" id="so-chart-wrap">' + drawSecondOrderCurve(res, list[0].key) + '</div>';
+    }
+    const exp = res.expression || {};
+    const expKeys = Object.keys(exp).filter(k => k !== "note");
+    if (expKeys.length) {
+      html += '<div class="so-ph">' + t("so.expression") + '</div>';
+      for (const k of expKeys) html += '<div class="so-eq">' + exp[k] + '</div>';
+      if (exp.note) html += '<div class="hint-line">' + exp.note + '</div>';
+    }
+    html += '<div class="so-ph">' + t("so.key_points") + '</div>';
+    html += '<div class="tr-kp-head"><span>t</span><span>' + t("so.value") + '</span></div>';
+    for (const kp of (res.key_points || [])) {
+      const vals = Object.keys(kp.values || {}).map(k => k + "=" + fmt(kp.values[k])).join("  ");
+      html += '<div class="tr-kp"><span>' + fmtTime(kp.t) + '</span><span>' + vals + '</span></div>';
+    }
+    el.innerHTML = html;
+    lastSoRes = res;
+    lastSoKey = list.length ? list[0].key : null;
+    const sel = $("so-var");
+    if (sel) sel.addEventListener("change", () => {
+      lastSoKey = sel.value;
+      const wrap = $("so-chart-wrap");
+      if (wrap) wrap.innerHTML = drawSecondOrderCurve(res, sel.value);
+    });
+    const wrap = $("so-chart-wrap");
+    if (wrap) wrap.addEventListener("click", () => openSoFullscreen(wrap.innerHTML, t("so.title")));
+  }
+
+  async function runSecondOrder() {
+    revealResults();
+    const data = cc.getCircuitData();
+    const el = $("result-second-order");
+    if (!data.components.length) { notifyEmptyCircuit(); return; }
+    if (!soStorages().length) {
+      if (el) el.innerHTML = '<div class="err-line">✕ ' + t("so.no_storage") + '</div>';
+      setStatus(t("so.no_storage"), "err");
+      return;
+    }
+    showResultEmpty(false);
+    if (el) el.innerHTML = '<div class="placeholder">' + t("status.computing") + '</div>';
+    const mode = $("so-drive") ? $("so-drive").value : "none";
+    const src = $("so-source") ? $("so-source").value : "";
+    const body = {
+      components: data.components,
+      ground_node: data.ground_node,
+      initial: readSoInitial(),
+      t_end: soNum($("so-tend") && $("so-tend").value, null),
+      points: soNum($("so-points") && $("so-points").value, 241) || 241,
+      drive: mode === "none" ? null : { type: mode, id: src, value: 1.0 },
+    };
+    try {
+      const r = await apiPost("/api/second_order", body);
+      renderSecondOrderPanel(r);
+      setStatus(r.ok ? t("so.ok") : t("so.fail"), r.ok ? "ok" : "err");
+    } catch (e) {
+      if (el) el.innerHTML = '<div class="err-line">' + t("status.network_error") + '</div>';
+      setStatus(t("status.network_error"), "err");
+    }
+  }
+
+  // ── 相量法 / 功率 ──
+  let lastPhBundle = null;
+
+  function phNodes() {
+    const data = cc.getCircuitData();
+    const set = new Set();
+    for (const c of (data.components || [])) {
+      if (c.node1 != null) set.add(c.node1);
+      if (c.node2 != null) set.add(c.node2);
+      if (c.node3 != null) set.add(c.node3);
+    }
+    if (data.ground_node) set.delete(data.ground_node);
+    return Array.from(set).sort();
+  }
+
+  function refreshPhOptions() {
+    const data = cc.getCircuitData();
+    const nodes = phNodes();
+    const a = $("ph-node-a"), b = $("ph-node-b");
+    const gnd = data.ground_node || "gnd";
+    const opts = nodes.map(n => '<option value="' + n + '">' + n + '</option>').join("");
+    if (a) {
+      const p = a.value;
+      a.innerHTML = opts;
+      if (nodes.indexOf(p) >= 0) a.value = p;
+    }
+    if (b) {
+      b.innerHTML = '<option value="' + gnd + '">' + gnd + '</option>' + opts;
+      b.value = gnd;
+    }
+    const load = $("ph-load");
+    if (load) {
+      const prev = load.value;
+      const list = (data.components || []).filter(c => c.type !== "GND" && c.type !== "OC");
+      load.innerHTML = list.map(c => '<option value="' + c.id + '">' + dispId(c.id) + ' (' + c.type + ')</option>').join("");
+      if (list.some(c => c.id === prev)) load.value = prev;
+    }
+  }
+
+  function drawPhasorDiagram(vectors) {
+    const W = 400, H = 400, cx = 200, cy = 200, rad = 150;
+    const maxMag = Math.max(1e-9, ...vectors.map(v => Math.abs(v.mag)));
+    const raw = maxMag / 3;
+    const p = Math.pow(10, Math.floor(Math.log10(raw)));
+    let step = p;
+    for (const m of [1, 2, 5, 10]) { if (p * m >= raw) { step = p * m; break; } }
+    const gridMax = step * Math.max(1, Math.ceil(maxMag / step));
+    const scale = rad / gridMax;
+    let g = '<svg class="ph-svg" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid meet">';
+    for (let k = 1; k <= 4; k++) {
+      g += '<circle cx="200" cy="200" r="' + (rad * k / 4).toFixed(1) + '" class="ph-grid" fill="none"/>';
+    }
+    g += '<line x1="40" y1="200" x2="360" y2="200" class="ph-axis"/>';
+    g += '<line x1="200" y1="40" x2="200" y2="360" class="ph-axis"/>';
+    g += '<text x="362" y="204" class="ph-ax">Re</text>';
+    g += '<text x="204" y="38" class="ph-ax">Im</text>';
+    for (let k = 1; k <= 2; k++) {
+      const val = gridMax * k / 2;
+      g += '<text x="' + (200 + rad * k / 2 + 3) + '" y="214" class="ph-ax">' + fmt(val) + '</text>';
+      g += '<text x="204" y="' + (200 - rad * k / 2 + 3) + '" class="ph-ax">' + fmt(val) + '</text>';
+    }
+    for (const v of vectors) {
+      const deg = v.phase || 0;
+      const th = deg * Math.PI / 180;
+      const r = Math.abs(v.mag) * scale;
+      const x = cx + r * Math.cos(th);
+      const y = cy - r * Math.sin(th);
+      const cls = v.kind === "I" ? "ph-vec-I" : "ph-vec-U";
+      const color = v.kind === "I" ? "#F2A93B" : "#5B9CF8";
+      g += '<line x1="200" y1="200" x2="' + x.toFixed(1) + '" y2="' + y.toFixed(1) + '" class="' + cls + '"/>';
+      const ux = Math.cos(th), uy = -Math.sin(th);
+      const px = -uy, py = ux;
+      const tipx = x + ux * 7, tipy = y + uy * 7;
+      const bx = x - ux * 2, by = y - uy * 2;
+      g += '<polygon points="' + tipx.toFixed(1) + ',' + tipy.toFixed(1) + ' ' +
+        (bx + px * 4).toFixed(1) + ',' + (by + py * 4).toFixed(1) + ' ' +
+        (bx - px * 4).toFixed(1) + ',' + (by - py * 4).toFixed(1) + '" fill="' + color + '"/>';
+      if (Math.abs(deg) > 0.05) {
+        g += '<path d="M 228 200 A 28 28 0 ' + (Math.abs(deg) > 180 ? 1 : 0) + ' ' + (deg > 0 ? 0 : 1) + ' ' +
+          (200 + 28 * Math.cos(th)).toFixed(1) + ' ' + (200 - 28 * Math.sin(th)).toFixed(1) + '" class="ph-arc"/>';
+        g += '<text x="' + (200 + 34 * Math.cos(th / 2)).toFixed(1) + '" y="' + (200 - 34 * Math.sin(th / 2) - 3).toFixed(1) + '" class="ph-ax">φ=' + fmt(deg) + '°</text>';
+      }
+      g += '<text x="' + (x + ux * 10).toFixed(1) + '" y="' + (y + uy * 10).toFixed(1) + '" class="ph-label">' +
+        v.label + '=' + fmt(Math.abs(v.mag)) + '∠' + fmt(deg) + '°</text>';
+    }
+    g += '</svg>';
+    return g;
+  }
+
+  function drawTriangle(kind, a, b, c, phi) {
+    const W = 320, H = 240, ox = 50, oy = 190;
+    const maxV = Math.max(1e-12, Math.abs(a), Math.abs(b), Math.abs(c));
+    const sc = 200 / maxV;
+    const ax = ox + Math.abs(a) * sc;
+    const by = oy - Math.abs(b) * sc * (b < 0 ? -1 : 1);
+    let g = '<svg class="ph-svg" viewBox="0 0 320 240" preserveAspectRatio="xMidYMid meet">';
+    g += '<line x1="' + ox + '" y1="' + oy + '" x2="' + ax.toFixed(1) + '" y2="' + oy + '" class="ph-tri-R"/>';
+    g += '<line x1="' + ax.toFixed(1) + '" y1="' + oy + '" x2="' + ax.toFixed(1) + '" y2="' + by.toFixed(1) + '" class="ph-tri-X' + (b < 0 ? ' cap' : '') + '"/>';
+    g += '<line x1="' + ox + '" y1="' + oy + '" x2="' + ax.toFixed(1) + '" y2="' + by.toFixed(1) + '" class="ph-vec-Z"/>';
+    g += '<polyline points="' + (ax - 8).toFixed(1) + ',' + oy + ' ' + (ax - 8).toFixed(1) + ',' + (oy - 8) + ' ' + ax.toFixed(1) + ',' + (oy - 8) + '" class="ph-grid" fill="none"/>';
+    g += '<text x="' + ((ox + ax) / 2).toFixed(1) + '" y="' + (oy + 16) + '" class="ph-label" text-anchor="middle">' + (kind === "Z" ? "R" : "P") + '=' + fmt(Math.abs(a)) + '</text>';
+    g += '<text x="' + (ax + 5).toFixed(1) + '" y="' + ((oy + by) / 2).toFixed(1) + '" class="ph-label">' + (kind === "Z" ? "X" : "Q") + '=' + fmt(Math.abs(b)) + '</text>';
+    g += '<text x="' + ((ox + ax) / 2 + 8).toFixed(1) + '" y="' + ((oy + by) / 2 - 6).toFixed(1) + '" class="ph-label">' + (kind === "Z" ? "|Z|" : "S") + '=' + fmt(Math.abs(c)) + '</text>';
+    if (phi != null) {
+      const ph = Math.min(Math.PI / 2, Math.abs(phi) * Math.PI / 180);
+      g += '<path d="M ' + (ox + 30) + ' ' + oy + ' A 30 30 0 0 ' + (b > 0 ? 0 : 1) + ' ' +
+        (ox + 30 * Math.cos(ph)).toFixed(1) + ' ' + (oy - 30 * Math.sin(ph)).toFixed(1) + '" class="ph-arc"/>';
+      g += '<text x="' + (ox + 36) + '" y="' + (oy - 10) + '" class="ph-ax">φ=' + fmt(phi) + '°</text>';
+    }
+    g += '</svg>';
+    return g;
+  }
+
+  function renderPfCorrection(pc) {
+    if (!pc || !pc.ok) return "";
+    const pf1 = (pc.pf1 == null ? 0 : pc.pf1);
+    const pf2 = (pc.after && pc.after.pf2 != null) ? pc.after.pf2 : pf1;
+    const bar = (v, cls) => '<div class="ph-bar"><span class="ph-bar-track"><span class="ph-bar-fill ' + cls + '" style="width:' +
+      Math.max(0, Math.min(100, v * 100)).toFixed(1) + '%"></span></span><b>' + fmt(v) + '</b></div>';
+    let html = '<div class="ph-sec">' + t("ph.pf_correction") + '</div>';
+    html += '<div class="ph-kv"><span>' + t("ph.target_pf") + '</span><b>' + fmt(pc.target_pf) + '</b></div>';
+    html += '<div class="ph-kv"><span>' + t("ph.before") + '</span><b>' + fmt(pf1) + '</b></div>';
+    html += bar(pf1, "before");
+    if (pc.C > 0) {
+      html += '<div class="ph-kv"><span>' + t("ph.after") + '</span><b>' + fmt(pf2) + '</b></div>';
+      html += bar(pf2, "");
+      html += '<div class="ph-kv"><span>' + t("ph.capacitor") + ' C</span><b>' + fmt(pc.C) + ' F</b></div>';
+      html += '<div class="ph-kv"><span>' + t("ph.qc") + '</span><b>' + fmt(pc.Qc) + ' var</b></div>';
+    }
+    if (pc.note && pc.note.key) html += '<div class="hint-line">' + i18nMsg(pc.note) + '</div>';
+    return html;
+  }
+
+  function renderPhasorPanel(b) {
+    const el = $("result-phasor");
+    if (!el) return;
+    const z = b.z, p = b.p, m = b.m, ac = b.ac;
+    let html = "";
+    if (z && z.warnings) html += warnLines(z.warnings);
+    const vectors = [];
+    if (ac && ac.ok) {
+      for (const c of (ac.components || [])) {
+        if (c.type === "R" || c.type === "L" || c.type === "C") {
+          if (c.voltage && c.voltage.mag != null) vectors.push({ label: "U(" + dispId(c.id) + ")", mag: c.voltage.mag, phase: c.voltage.phase, kind: "U" });
+          if (c.current && c.current.mag != null) vectors.push({ label: "I(" + dispId(c.id) + ")", mag: c.current.mag, phase: c.current.phase, kind: "I" });
+        }
+      }
+    }
+    if (vectors.length) {
+      html += '<div class="ph-sec">' + t("ph.phasor_diagram") + '</div>';
+      html += '<div class="ph-fig-wrap" id="ph-ph-vec">' + drawPhasorDiagram(vectors) + '</div>';
+      html += '<div class="ph-legend"><span><i style="background:#5B9CF8"></i>' + t("ph.voltage") + '</span><span><i style="background:#F2A93B"></i>' + t("ph.current") + '</span></div>';
+    }
+    if (z && z.ok) {
+      html += '<div class="ph-sec">' + t("ph.impedance") + ' / ' + t("ph.admittance") + '</div>';
+      html += '<div class="ph-kv"><span>R</span><b>' + fmt(z.Z.R) + ' Ω</b></div>';
+      html += '<div class="ph-kv"><span>X</span><b>' + fmt(z.Z.X) + ' Ω</b></div>';
+      html += '<div class="ph-kv"><span>|Z|</span><b>' + fmt(z.Z.mag) + ' Ω ∠' + fmt(z.Z.phase) + '°</b></div>';
+      html += '<div class="ph-kv"><span>G</span><b>' + fmt(z.Y.G) + ' S</b></div>';
+      html += '<div class="ph-kv"><span>B</span><b>' + fmt(z.Y.B) + ' S</b></div>';
+      html += '<div class="ph-fig-wrap" id="ph-tri-z">' + drawTriangle("Z", z.Z.R, z.Z.X, z.Z.mag, z.Z.phase) + '</div>';
+    } else if (z && z.errors) {
+      html += errLines(z.errors);
+    }
+    if (p && p.ok) {
+      html += '<div class="ph-sec">' + t("ph.power_triangle") + '</div>';
+      html += '<div class="ph-kv"><span>P</span><b>' + fmt(p.P) + ' W</b></div>';
+      html += '<div class="ph-kv"><span>Q</span><b>' + fmt(p.Q) + ' var</b></div>';
+      html += '<div class="ph-kv"><span>S</span><b>' + fmt(p.S) + ' VA</b></div>';
+      html += '<div class="ph-kv"><span>pf</span><b>' + fmt(p.pf) + ' (' + t("ph.nature." + (p.nature || "resistive")) + ')</b></div>';
+      html += '<div class="ph-fig-wrap" id="ph-tri-p">' + drawTriangle("S", p.P, p.Q, p.S, p.pf_angle) + '</div>';
+      if (p.pf_correction) html += renderPfCorrection(p.pf_correction);
+    } else if (p && p.errors) {
+      html += errLines(p.errors);
+    }
+    if (m && m.ok) {
+      html += '<div class="ph-sec">' + t("ph.max_power") + '</div>';
+      html += '<div class="ph-kv"><span>Uoc(rms)</span><b>' + fmt(m.U_oc.rms) + ' V</b></div>';
+      html += '<div class="ph-kv"><span>Zi</span><b>' + fmt(m.Z_i.R) + ' + j' + fmt(m.Z_i.X) + ' Ω</b></div>';
+      if (m.conj_match) {
+        html += '<div class="ph-kv"><span>' + t("ph.conjugate_match") + '</span><b>ZL=' + fmt(m.conj_match.RL) + ' + j' + fmt(m.conj_match.XL) + ' Ω</b></div>';
+        html += '<div class="ph-kv"><span>Pmax</span><b>' + fmt(m.conj_match.P_max) + ' W</b></div>';
+      }
+      if (m.mod_match) html += '<div class="ph-kv"><span>' + t("ph.mod_match") + '</span><b>RL=' + fmt(m.mod_match.RL) + ' Ω, P=' + fmt(m.mod_match.P) + ' W</b></div>';
+    }
+    el.innerHTML = html;
+    lastPhBundle = b;
+    for (const id of ["ph-ph-vec", "ph-tri-z", "ph-tri-p"]) {
+      const wrap = $(id);
+      if (wrap) wrap.addEventListener("click", () => openSoFullscreen(wrap.innerHTML, t("ph.title")));
+    }
+  }
+
+  async function runPhasor() {
+    revealResults();
+    const data = cc.getCircuitData();
+    const el = $("result-phasor");
+    if (!data.components.length) { notifyEmptyCircuit(); return; }
+    showResultEmpty(false);
+    if (el) el.innerHTML = '<div class="placeholder">' + t("status.computing") + '</div>';
+    const freq = soNum($("ph-freq") && $("ph-freq").value, 50) || 50;
+    const a = $("ph-node-a") ? $("ph-node-a").value : null;
+    const b = $("ph-node-b") ? $("ph-node-b").value : data.ground_node;
+    const loadId = $("ph-load") ? $("ph-load").value : null;
+    const targetPf = soNum($("ph-target-pf") && $("ph-target-pf").value, 0.95) || 0.95;
+    const base = { components: data.components, ground_node: data.ground_node, freq };
+    try {
+      const [zr, pr, mr, ar] = await Promise.all([
+        apiPost("/api/ac_impedance", Object.assign({}, base, { node_a: a, node_b: b })),
+        apiPost("/api/ac_power", Object.assign({}, base, { target_pf: targetPf })),
+        loadId ? apiPost("/api/ac_max_power", Object.assign({}, base, { comp_id: loadId })) : Promise.resolve({ ok: false, errors: [] }),
+        apiPost("/api/ac", base),
+      ]);
+      renderPhasorPanel({ z: zr, p: pr, m: mr, ac: ar, freq, nodeA: a, nodeB: b });
+      setStatus((zr.ok || pr.ok) ? t("ph.ok") : t("ph.fail"), (zr.ok || pr.ok) ? "ok" : "err");
+    } catch (e) {
+      if (el) el.innerHTML = '<div class="err-line">' + t("status.network_error") + "</div>";
+      setStatus(t("status.network_error"), "err");
+    }
+  }
+
+  // ── 全屏看图 / 卡片折叠 ──
+  function openSoFullscreen(svgHtml, title) {
+    let fs = $("so-fs");
+    if (!fs) {
+      fs = document.createElement("div");
+      fs.id = "so-fs";
+      fs.className = "so-fs";
+      fs.innerHTML = '<div class="so-fs-inner"><button type="button" class="so-fs-close">✕</button><div class="so-fs-body"></div></div>';
+      document.body.appendChild(fs);
+      fs.addEventListener("click", (e) => {
+        if (e.target === fs || (e.target.classList && e.target.classList.contains("so-fs-close"))) closeSoFullscreen();
+      });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSoFullscreen(); });
+    }
+    const body = fs.querySelector(".so-fs-body");
+    if (body) body.innerHTML = svgHtml;
+    fs.classList.add("show");
+  }
+
+  function closeSoFullscreen() {
+    const fs = $("so-fs");
+    if (fs) fs.classList.remove("show");
+  }
+
+  function bindSoFolders() {
+    const pairs = [["so-card", "so-fold"], ["ph-card", "ph-fold"]];
+    for (const [cardId, foldId] of pairs) {
+      const card = $(cardId), btn = $(foldId);
+      if (!card || !btn) continue;
+      btn.addEventListener("click", () => {
+        const collapsed = card.classList.toggle("collapsed");
+        btn.classList.toggle("collapsed", collapsed);
+      });
     }
   }
 
@@ -2401,7 +3145,7 @@ window.addEventListener("DOMContentLoaded", () => {
     const yOf = range => v => T + (H - T - B) * (1 - (v - range.min) / (range.max - range.min));
     const Yv = rv ? yOf(rv) : null;
     const Ya = ra ? yOf(ra) : null;
-    let g = '<svg class="tr-chart trg-chart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">';
+    let g = '<svg class="tr-chart trg-chart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet">';
     for (let k = 0; k <= 4; k++) {
       const py = (T + (H - T - B) * k / 4).toFixed(1);
       g += '<line x1="' + L + '" y1="' + py + '" x2="' + (W - R) + '" y2="' + py + '" class="tr-grid"/>';
@@ -2508,7 +3252,7 @@ window.addEventListener("DOMContentLoaded", () => {
     revealResults();
     const data = cc.getCircuitData();
     const el = $("result-transient-gen");
-    if (!data.components.length) { setStatus(t("status.empty"), "err"); return; }
+    if (!data.components.length) { notifyEmptyCircuit(); return; }
     const tEnd = Number($("trg-tend").value);
     const points = Number($("trg-points").value);
     if (!(tEnd > 0)) {
@@ -2525,6 +3269,7 @@ window.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll("#trg-obs-list input[data-obs]:checked").forEach(inp => {
       observables.push({ kind: inp.getAttribute("data-kind"), id: inp.getAttribute("data-id") });
     });
+    showResultEmpty(false);
     el.innerHTML = '<div class="placeholder">' + t("status.computing") + '</div>';
     try {
       const r = await apiPost("/api/transient_gen", {
@@ -2635,9 +3380,58 @@ window.addEventListener("DOMContentLoaded", () => {
   }
 
   // 计算
-  $("btn-compute").addEventListener("click", compute);
+  // 计算：静态走 MNA/网孔，动态复用通用暂态
+  function analysisMode() {
+    const el = $("analysis-mode");
+    return el ? el.value : "static";
+  }
+  function applyAnalysisMode() {
+    const mode = analysisMode();
+    const dyn = mode === "dynamic";
+    const so = mode === "second_order";
+    const ph = mode === "phasor";
+    const sc = $("static-core"); if (sc) sc.style.display = (dyn || so || ph) ? "none" : "";
+    const tb = $("trg-block"); if (tb) tb.style.display = dyn ? "" : "none";
+    const soEl = $("so-card"); if (soEl) soEl.style.display = so ? "" : "none";
+    const phEl = $("ph-card"); if (phEl) phEl.style.display = ph ? "" : "none";
+    const sm = $("solve-method"); if (sm) sm.disabled = dyn || so || ph;
+  }
+  function runByMode() {
+    const mode = analysisMode();
+    if (mode === "dynamic") runTransientGen();
+    else if (mode === "second_order") runSecondOrder();
+    else if (mode === "phasor") runPhasor();
+    else compute();
+  }
+  const analysisModeSel = $("analysis-mode");
+  if (analysisModeSel) analysisModeSel.addEventListener("change", () => {
+    applyAnalysisMode();
+    if (analysisMode() === "dynamic") refreshTransGenOptions();
+    if (analysisMode() === "second_order") refreshSoOptions();
+    if (analysisMode() === "phasor") refreshPhOptions();
+    revealResults();
+  });
+  applyAnalysisMode();
+  $("btn-compute").addEventListener("click", runByMode);
   const recomputeBtn = $("btn-recompute");
-  if (recomputeBtn) recomputeBtn.addEventListener("click", compute);
+  if (recomputeBtn) recomputeBtn.addEventListener("click", runByMode);
+  const soRunBtn = $("btn-so-run");
+  if (soRunBtn) soRunBtn.addEventListener("click", runSecondOrder);
+  const phRunBtn = $("btn-ph-run");
+  if (phRunBtn) phRunBtn.addEventListener("click", runPhasor);
+  const soFullBtn = $("so-full-btn");
+  if (soFullBtn) soFullBtn.addEventListener("click", () => {
+    const wrap = $("so-chart-wrap");
+    if (wrap) openSoFullscreen(wrap.innerHTML, t("so.title"));
+  });
+  const phFullBtn = $("ph-full-btn");
+  if (phFullBtn) phFullBtn.addEventListener("click", () => {
+    const el = $("result-phasor");
+    if (el) openSoFullscreen(el.innerHTML, t("ph.title"));
+  });
+  bindSoFolders();
+  if (analysisMode() === "second_order") refreshSoOptions();
+  if (analysisMode() === "phasor") refreshPhOptions();
 
   // 反求参数（返回结果数据，供 compute 调用）
   async function solveParam(paramComp) {
@@ -2669,6 +3463,11 @@ window.addEventListener("DOMContentLoaded", () => {
   function showResultEmpty(on) {
     const el = $("result-empty");
     if (el) el.style.display = on ? "flex" : "none";
+  }
+  function notifyEmptyCircuit(silent) {
+    setStatus(t("status.empty"), "err");
+    if (silent) return;
+    openResultModal("warn", t("compute.empty_head"), t("compute.empty_desc"), "");
   }
   function revealResults() {
     const el = $("results-extra");
@@ -2735,8 +3534,7 @@ window.addEventListener("DOMContentLoaded", () => {
     const data = cc.getCircuitData();
     updateStorageNote();
     if (!data.components.length) {
-      setStatus(t("status.empty"), "err");
-      showComputeError('<div class="err-line">✕ ' + t("status.empty") + '</div>', silentOk);
+      notifyEmptyCircuit(silentOk);
       return;
     }
     const hasGND = cc.components.some(c => c.type === "GND");
@@ -3476,7 +4274,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
   // ── 关于 ──
   function getAboutHTML() {
-    const ver = (document.body && document.body.dataset.version) || "1.0.4";
+    const ver = (document.body && document.body.dataset.version) || "1.0.6";
     return '<div class="about-wrap">' +
       '<div class="about-info">' +
         '<div class="about-name">' + t("brand.title") + '</div>' +

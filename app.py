@@ -20,6 +20,9 @@ from circuit_theorems import (
 from circuit_ac import solve_ac
 from circuit_transient import solve_transient
 from circuit_transient_gen import solve_transient_gen
+from circuit_second_order import solve_second_order, impulse_response
+from circuit_ac_ext import (impedance_admittance, complex_power,
+                            power_factor_correction, ac_max_power)
 from report_pdf import build_report_pdf
 
 
@@ -45,7 +48,7 @@ def _runtime_dir():
 
 
 _BASE_DIR = _runtime_dir()
-APP_VERSION = '1.0.5'
+APP_VERSION = '1.0.6'
 _AI_CONFIG_FILE = os.path.join(_BASE_DIR, 'config', 'ai_config.json') if _is_frozen() \
     else os.path.join(_BASE_DIR, 'ai_config.json')
 
@@ -244,7 +247,7 @@ def api_solve_param():
 
 @app.route('/api/health')
 def api_health():
-    return jsonify({'ok': True, 'name': '莹川五号', 'version': APP_VERSION})
+    return jsonify({'ok': True, 'name': '莹川六号', 'version': APP_VERSION})
 
 
 
@@ -450,6 +453,128 @@ def ai_recognize():
         return jsonify({'ok': False, 'error': _err('err.ai.parse_fail', str(e)), 'raw': content[:800]})
     except Exception as e:
         return jsonify({'ok': False, 'error': str(e)})
+
+
+@app.route('/api/second_order', methods=['POST'])
+def api_second_order():
+    data = request.get_json(force=True, silent=True) or {}
+    components = data.get('components', [])
+    ground_node = data.get('ground_node', 'gnd')
+    if not isinstance(components, list):
+        return jsonify({'ok': False, 'errors': [_err('err.api.components_list')]})
+    chk = precheck(components, ground_node)
+    drive = data.get('drive')
+    if isinstance(drive, dict) and drive.get('type') == 'impulse':
+        res = impulse_response(components, ground_node,
+                               drive.get('id'),
+                               drive.get('value', 1.0),
+                               initial=data.get('initial'),
+                               t_end=data.get('t_end'),
+                               points=data.get('points') or 241)
+    else:
+        res = solve_second_order(components, ground_node,
+                                 data.get('initial'),
+                                 data.get('t_end'),
+                                 data.get('points') or 241,
+                                 drive)
+    res['diagnostics'] = chk
+    warn = list(res.get('warnings') or [])
+    for w in (chk.get('warnings') or []):
+        if w not in warn:
+            warn.append(w)
+    res['warnings'] = warn
+    if chk['errors']:
+        res['ok'] = False
+        merged = list(chk['errors'])
+        for e in (res.get('errors') or []):
+            if e not in merged:
+                merged.append(e)
+        res['errors'] = merged
+    return jsonify(res)
+
+
+@app.route('/api/ac_impedance', methods=['POST'])
+def api_ac_impedance():
+    data = request.get_json(force=True, silent=True) or {}
+    components = data.get('components', [])
+    ground_node = data.get('ground_node', 'gnd')
+    if not isinstance(components, list):
+        return jsonify({'ok': False, 'errors': [_err('err.api.components_list')]})
+    chk = precheck(components, ground_node)
+    res = impedance_admittance(components, ground_node,
+                               data.get('freq', 50.0),
+                               data.get('node_a'),
+                               data.get('node_b'))
+    res['diagnostics'] = chk
+    warn = list(res.get('warnings') or [])
+    for w in (chk.get('warnings') or []):
+        if w not in warn:
+            warn.append(w)
+    res['warnings'] = warn
+    if chk['errors']:
+        res['ok'] = False
+        merged = list(chk['errors'])
+        for e in (res.get('errors') or []):
+            if e not in merged:
+                merged.append(e)
+        res['errors'] = merged
+    return jsonify(res)
+
+
+@app.route('/api/ac_power', methods=['POST'])
+def api_ac_power():
+    data = request.get_json(force=True, silent=True) or {}
+    components = data.get('components', [])
+    ground_node = data.get('ground_node', 'gnd')
+    if not isinstance(components, list):
+        return jsonify({'ok': False, 'errors': [_err('err.api.components_list')]})
+    chk = precheck(components, ground_node)
+    freq = data.get('freq', 50.0)
+    res = complex_power(components, ground_node, freq)
+    if res.get('ok') and data.get('target_pf') is not None:
+        res['pf_correction'] = power_factor_correction(
+            components, ground_node, freq, data.get('target_pf'))
+    res['diagnostics'] = chk
+    warn = list(res.get('warnings') or [])
+    for w in (chk.get('warnings') or []):
+        if w not in warn:
+            warn.append(w)
+    res['warnings'] = warn
+    if chk['errors']:
+        res['ok'] = False
+        merged = list(chk['errors'])
+        for e in (res.get('errors') or []):
+            if e not in merged:
+                merged.append(e)
+        res['errors'] = merged
+    return jsonify(res)
+
+
+@app.route('/api/ac_max_power', methods=['POST'])
+def api_ac_max_power():
+    data = request.get_json(force=True, silent=True) or {}
+    components = data.get('components', [])
+    ground_node = data.get('ground_node', 'gnd')
+    if not isinstance(components, list):
+        return jsonify({'ok': False, 'errors': [_err('err.api.components_list')]})
+    chk = precheck(components, ground_node)
+    res = ac_max_power(components, ground_node,
+                       data.get('freq', 50.0),
+                       data.get('comp_id'))
+    res['diagnostics'] = chk
+    warn = list(res.get('warnings') or [])
+    for w in (chk.get('warnings') or []):
+        if w not in warn:
+            warn.append(w)
+    res['warnings'] = warn
+    if chk['errors']:
+        res['ok'] = False
+        merged = list(chk['errors'])
+        for e in (res.get('errors') or []):
+            if e not in merged:
+                merged.append(e)
+        res['errors'] = merged
+    return jsonify(res)
 
 
 if __name__ == '__main__':

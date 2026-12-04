@@ -1,9 +1,9 @@
 ﻿[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
-$Host.UI.RawUI.WindowTitle = "莹川CircuitLab · 网页"
+$Host.UI.RawUI.WindowTitle = "莹川三号 · 电路分析系统"
 Set-Location $PSScriptRoot
 Write-Host "============================"
-Write-Host "   莹川CircuitLab 启动中..."
+Write-Host "   莹川三号 启动中..."
 Write-Host "============================"
 python -c "import flask,numpy" 2>$null
 if ($LASTEXITCODE -ne 0) {

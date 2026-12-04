@@ -198,7 +198,7 @@ def solve_transient_gen(components, ground_node, t_end, points=500, h=None,
     # 预编译函数源，避免每步重复解析表达式
     src_fns = {}
     for c in comps:
-        if c.get('type') in ('V', 'I') and (c.get('mode') or 'const') == 'func':
+        if c.get('type') in ('V', 'I', 'SW1', 'SW2') and (c.get('mode') or 'const') == 'func':
             try:
                 src_fns[c['id']] = compile_component(c)
             except EvalError as ex:
@@ -308,6 +308,26 @@ def solve_transient_gen(components, ground_node, t_end, points=500, h=None,
                                 'node1': n1, 'node2': lmid[cid]})
                     out.append({'id': lv[cid], 'type': 'V', 'value': u_h,
                                 'node1': lmid[cid], 'node2': n2})
+            elif tp in ('SW1', 'SW2'):
+                fn = src_fns.get(cid)
+                try:
+                    val = float(fn(t)) if fn is not None else float(c.get('value') or 0.0)
+                except (TypeError, ValueError):
+                    val = 0.0
+                if not math.isfinite(val):
+                    val = 0.0
+                n1, n2, n3 = c.get('node1'), c.get('node2'), c.get('node3')
+                pair = None
+                if tp == 'SW1':
+                    if abs(val) > 1e-9:
+                        pair = (n1, n2)
+                elif abs(val - 1.0) <= 1e-9:
+                    pair = (n1, n2)
+                elif abs(val + 1.0) <= 1e-9:
+                    pair = (n1, n3)
+                if pair and pair[0] is not None and pair[1] is not None and pair[0] != pair[1]:
+                    out.append({'id': cid, 'type': 'V', 'value': 0.0,
+                                'node1': pair[0], 'node2': pair[1]})
             else:
                 c2 = dict(c)
                 if tp in ('V', 'I'):

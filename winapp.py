@@ -30,7 +30,7 @@ def _is_zh() -> bool:
 
 
 _ZH = _is_zh()
-APP_TITLE = '莹川五号' if _ZH else 'Crystal Current V'
+APP_TITLE = '莹川六号' if _ZH else 'Crystal Current VI'
 ALL_FILES_FILTER = '所有文件 (*.*)' if _ZH else 'All files (*.*)'
 
 

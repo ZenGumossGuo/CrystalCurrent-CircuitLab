@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>莹川五号 · 电路分析系统</title>
+  <title>莹川六号 · 电路分析系统</title>
   <link rel="icon" href="data:,">
   <script>
     (function () {
@@ -26,7 +26,7 @@
     <header id="topbar">
       <div class="brand">
         <span class="logo">◇</span>
-        <span class="title" data-i18n="brand.title">莹川五号</span>
+        <span class="title" data-i18n="brand.title">莹川六号</span>
         <span class="subtitle" data-i18n="brand.subtitle">电路分析系统</span>
       </div>
       <div class="topbar-actions">
@@ -63,6 +63,8 @@
             <button class="lib-btn" data-type="CCCS"  data-i18n-title="lib.CCCS.title" data-i18n="lib.CCCS">CCCS<span class="cap" data-i18n="lib.CCCS">流控流源</span></button>
             <button class="lib-btn" data-type="C"     data-i18n-title="lib.C.title" data-i18n="lib.C">C<span class="cap" data-i18n="lib.C">电容</span></button>
             <button class="lib-btn" data-type="L"     data-i18n-title="lib.L.title" data-i18n="lib.L">L<span class="cap" data-i18n="lib.L">电感</span></button>
+            <button class="lib-btn" data-type="SW1"   data-i18n-title="lib.SW1.title" data-i18n="lib.SW1">SW1<span class="cap" data-i18n="lib.SW1">单刀单掷开关</span></button>
+            <button class="lib-btn" data-type="SW2"   data-i18n-title="lib.SW2.title" data-i18n="lib.SW2">SW2<span class="cap" data-i18n="lib.SW2">单刀双掷开关</span></button>
             <button class="lib-btn oc" data-type="OC" data-i18n-title="lib.OC.title" data-i18n="lib.OC">OC<span class="cap" data-i18n="lib.OC">开路端口</span></button>
             <button class="lib-btn gnd" data-type="GND" data-i18n-title="lib.GND.title" data-i18n="lib.GND">GND<span class="cap" data-i18n="lib.GND">接地</span></button>
           </div>
@@ -109,6 +111,12 @@
           <div class="section-body">
             <div class="compute-row">
               <button id="btn-compute" class="primary-btn" data-i18n="results.compute">▶ 计算</button>
+              <select id="analysis-mode" class="method-select">
+                <option value="static" data-i18n="results.mode.static">静态分析</option>
+                <option value="dynamic" data-i18n="results.mode.dynamic">动态分析</option>
+                <option value="second_order" data-i18n="results.mode.second_order">二阶暂态</option>
+                <option value="phasor" data-i18n="results.mode.phasor">相量法</option>
+              </select>
               <select id="solve-method" class="method-select">
                 <option value="mna" data-i18n="results.method.mna">MNA 节点法</option>
                 <option value="mesh" data-i18n="results.method.mesh">网孔电流法</option>
@@ -128,6 +136,7 @@
             </div>
 
             <div id="results-extra" class="results-extra" hidden>
+            <div id="static-core">
             <div class="sub-head" data-i18n="results.steps_head">解题步骤 / SOLUTION STEPS</div>
             <div id="result-steps" class="result-block">
               <div class="placeholder" data-i18n="results.steps_placeholder">计算后显示步骤化求解过程</div>
@@ -141,6 +150,7 @@
 
             <div class="sub-head" data-i18n="results.comps_head">元件物理量 / COMPONENT QUANTITIES</div>
             <div id="result-comps" class="result-list"></div>
+            </div>
 
             <div class="sub-head" data-i18n="results.ac_head">交流稳态 / AC STEADY STATE</div>
             <div class="result-block">
@@ -171,6 +181,7 @@
               </div>
             </div>
 
+            <div id="trg-block" style="display:none">
             <div class="sub-head" data-i18n="results.trg_head">通用暂态 / TRANSIENT (GENERAL)</div>
             <div class="result-block">
               <div class="scan-row">
@@ -189,6 +200,66 @@
                 <div class="placeholder" data-i18n="results.trg_placeholder">选择初始条件与观测量后点「分析」→ 多曲线波形与关键点</div>
               </div>
             </div>
+            </div>
+
+            <!-- 二阶暂态卡片 -->
+            <div id="so-card" class="so-card" style="display:none">
+              <div class="so-card-head">
+                <button type="button" id="so-fold" class="so-fold" data-i18n-title="so.fold" title="折叠">▾</button>
+                <span class="so-card-title" data-i18n="so.title">二阶响应</span>
+                <span id="so-badge" class="so-badge"></span>
+                <span class="so-card-ops">
+                  <button type="button" id="so-full-btn" class="so-mini" data-i18n-title="so.fullscreen" title="全屏查看">⛶</button>
+                </span>
+              </div>
+              <div class="so-card-body" id="so-body">
+                <div id="so-summary" class="so-summary"><span class="placeholder" data-i18n="so.placeholder">选择储能元件与激励后点「分析」</span></div>
+                <div class="scan-row">
+                  <select id="so-source" class="method-select"></select>
+                  <select id="so-drive" class="method-select">
+                    <option value="none" data-i18n="so.drive_none">无源（零激励）</option>
+                    <option value="step" data-i18n="so.drive_step">阶跃激励</option>
+                    <option value="impulse" data-i18n="so.drive_impulse">冲激激励</option>
+                  </select>
+                </div>
+                <div class="scan-row">
+                  <input id="so-tend" class="scan-input" value="10" data-i18n-ph="so.tend" placeholder="时长 / s">
+                  <input id="so-points" class="scan-input" value="241" data-i18n-ph="so.points" placeholder="点数">
+                  <button id="btn-so-run" class="primary-btn" data-i18n="so.run">分析</button>
+                </div>
+                <div class="query-line so-ph"><span data-i18n="so.initial">初始值</span></div>
+                <div id="so-initial-list" class="so-init-list"></div>
+                <div id="result-second-order" class="result-list">
+                  <div class="placeholder" data-i18n="so.placeholder2">分析后显示阻尼类型、特征参数与响应曲线</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 相量法卡片 -->
+            <div id="ph-card" class="ph-card" style="display:none">
+              <div class="ph-card-head">
+                <button type="button" id="ph-fold" class="ph-fold" data-i18n-title="ph.fold" title="折叠">▾</button>
+                <span class="ph-card-title" data-i18n="ph.title">相量法</span>
+                <span class="ph-card-ops">
+                  <button type="button" id="ph-full-btn" class="ph-mini" data-i18n-title="ph.fullscreen" title="全屏查看">⛶</button>
+                </span>
+              </div>
+              <div class="ph-card-body" id="ph-body">
+                <div class="scan-row">
+                  <input id="ph-freq" class="scan-input" value="50" data-i18n-ph="ph.freq" placeholder="频率 f / Hz">
+                  <select id="ph-node-a" class="method-select"></select>
+                  <select id="ph-node-b" class="method-select"></select>
+                </div>
+                <div class="scan-row">
+                  <select id="ph-load" class="method-select"></select>
+                  <input id="ph-target-pf" class="scan-input" value="0.95" data-i18n-ph="ph.target_pf" placeholder="目标功率因数">
+                  <button id="btn-ph-run" class="primary-btn" data-i18n="ph.run">分析</button>
+                </div>
+                <div id="result-phasor" class="result-list">
+                  <div class="placeholder" data-i18n="ph.placeholder">选择频率与参考端口后点「分析」→ 相量图、阻抗/功率三角形与补偿结论</div>
+                </div>
+              </div>
+            </div>
 
             <div class="sub-head" data-i18n="results.scan_head">参数扫描 / PARAMETER SWEEP</div>
             <div class="result-block">
@@ -204,7 +275,7 @@
                 <button id="btn-scan" class="primary-btn" data-i18n="scan.run">扫描</button>
               </div>
               <div id="scan-chart-wrap" class="scan-chart-wrap" style="display:none">
-                <svg id="scan-chart" viewBox="0 0 480 240" preserveAspectRatio="none"></svg>
+                <svg id="scan-chart" viewBox="0 0 480 240" preserveAspectRatio="xMidYMid meet"></svg>
               </div>
               <div id="scan-info" class="placeholder" data-i18n="scan.placeholder">选择元件与目标量后扫描，绘制参数曲线</div>
             </div>
