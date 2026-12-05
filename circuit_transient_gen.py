@@ -17,7 +17,7 @@ t = 0 时刻把储能元件强制为电压源 / 电流源（取用户给定初�
 import math
 
 from circuit_expr import EvalError, compile_component
-from circuit_solver import CircuitSolver, compute_equiv_resistance
+from circuit_solver import CircuitSolver, compute_equiv_resistance, solve_circuit
 from circuit_theorems import preprocess_storage
 
 
@@ -144,7 +144,7 @@ def _read_spec(spec, nv, cc, cv, svals):
 
 
 def solve_transient_gen(components, ground_node, t_end, points=500, h=None,
-                        initial=None, observables=None):
+                        initial=None, observables=None, t_start=0.0):
     """通用暂态求解。
 
     返回 {'ok', 'errors', 'warnings', 't', 'series', 'points', 'step',
@@ -157,6 +157,11 @@ def solve_transient_gen(components, ground_node, t_end, points=500, h=None,
     te = _num(t_end)
     if te is None or te <= 0:
         return _fail(_err('err.trg.tend'), 'E_TRG_TEND')
+    t0 = _num(t_start)
+    if t0 is None:
+        t0 = 0.0
+    if not (t0 < te):
+        return _fail(_err('err.trg.tstart'), 'E_TRG_TSTART')
 
     try:
         npts = int(points if points is not None else 500)
@@ -206,14 +211,15 @@ def solve_transient_gen(components, ground_node, t_end, points=500, h=None,
                 d['warnings'] = []
                 return d
 
-    # 时间网格
+    # 时间网格（t_start 可为负，t=0 处通常为换路时刻）
+    span = te - t0
     if hh is not None:
-        n = int(math.ceil(te / hh - 1e-9)) + 1
+        n = int(math.ceil(span / hh - 1e-9)) + 1
         n = max(2, min(MAX_POINTS + 1, n))
     else:
         n = npts
-    base_h = te / (n - 1)
-    ts = [base_h * i for i in range(n)]
+    base_h = span / (n - 1)
+    ts = [t0 + base_h * i for i in range(n)]
     ts[-1] = te
 
     bps = set()
@@ -221,7 +227,7 @@ def solve_transient_gen(components, ground_node, t_end, points=500, h=None,
         fn = src_fns.get(c.get('id'))
         if fn is not None and hasattr(fn, 'breakpoints'):
             for bp in fn.breakpoints():
-                if 0.0 < bp < te:
+                if t0 < bp < te:
                     bps.add(bp)
     if bps:
         merged = sorted(ts + list(bps))
@@ -419,8 +425,103 @@ def solve_transient_gen(components, ground_node, t_end, points=500, h=None,
         'warnings': warnings,
         't': t_arr,
         'series': series,
+        't_start': t0,
         'points': len(t_arr),
         'step': _finite(base_h, 15),
         'method': 'backward_euler',
         'storage': storage_out,
     }
+
+def _apply_switches_at(comps, t):
+    """按 t 时刻展开 SW1/SW2：闭合用 0V 电压源短接，断开移除。
+
+    求解器 CircuitSolver.__init__ 内部固定按 t=0 展开开关，无法感知仿真起点
+    的开关状态；此处先按目标时刻手动展开，供稳态初值分析使用。
+    """
+    out = []
+    for c in comps:
+        if c.get('type') not in ('SW1', 'SW2'):
+            out.append(c)
+            continue
+        try:
+            val = float(compile_component(c)(t))
+        except Exception:
+            val = 0.0
+        if not math.isfinite(val):
+            val = 0.0
+        n1, n2, n3 = c.get('node1'), c.get('node2'), c.get('node3')
+        pair = None
+        if c.get('type') == 'SW1':
+            if abs(val) > 1e-9:
+                pair = (n1, n2)
+        elif abs(val - 1.0) <= 1e-9:
+            pair = (n1, n2)
+        elif abs(val + 1.0) <= 1e-9:
+            pair = (n1, n3)
+        if pair and pair[0] is not None and pair[1] is not None and pair[0] != pair[1]:
+            out.append({'id': c.get('id'), 'type': 'V', 'value': 0.0,
+                        'node1': pair[0], 'node2': pair[1]})
+    return out
+
+
+def compute_initial_steady(components, ground_node, t_start=0.0):
+    """由 t_start 前一瞬的直流稳态计算各储能元件初始值。
+
+    - 电容 C：视为开路，取其两端开路电压 u_C；
+    - 电感 L：视为短路，取其短路电流 i_L。
+    取 t_start 前一瞬（换路前）的开关状态，因此对「t≥t_start 才换路」的场景
+    可直接得到换路前的稳态初值。返回 {'ok','initial','errors','warnings','t_pre'}。
+    """
+    comps = [dict(c) for c in (components or []) if isinstance(c, dict)]
+    if not comps:
+        return {'ok': False, 'errors': [_err('err.trg.empty')], 'warnings': [],
+                'initial': {}, 'code': 'E_TRG_EMPTY'}
+
+    t0 = _num(t_start)
+    if t0 is None:
+        t0 = 0.0
+    eps = max(1e-9, abs(t0) * 1e-7)
+    t_pre = t0 - eps
+
+    storages = [c for c in comps if c.get('type') in ('C', 'L')]
+    if not storages:
+        return {'ok': False, 'errors': [_err('trg.no_storage')], 'warnings': [],
+                'initial': {}, 'code': 'E_TRG_NO_STORAGE'}
+
+    for c in storages:
+        cid = c.get('id')
+        n1, n2 = c.get('node1'), c.get('node2')
+        if n1 is None or n2 is None:
+            return {'ok': False, 'errors': [_err('err.trg.pin_open', cid)],
+                    'warnings': [], 'initial': {}, 'code': 'E_TRG_STORAGE'}
+        if n1 == n2:
+            return {'ok': False, 'errors': [_err('err.trg.same_node', cid)],
+                    'warnings': [], 'initial': {}, 'code': 'E_TRG_STORAGE'}
+        cval = _num(c.get('value'))
+        if cval is None or cval <= 0:
+            label = _err('lib.C' if c.get('type') == 'C' else 'lib.L')
+            return {'ok': False, 'errors': [_err('err.trg.value_zero', cid, label)],
+                    'warnings': [], 'initial': {}, 'code': 'E_TRG_STORAGE'}
+
+    try:
+        dc = _apply_switches_at(comps, t_pre)
+        r = solve_circuit(dc, ground_node, t_pre)
+    except Exception as e:  # 稳态求解异常统一转为可国际化错误
+        return {'ok': False, 'errors': [_err('err.trg.init_steady', str(e))],
+                'warnings': [], 'initial': {}, 'code': 'E_TRG_STEADY'}
+    if not r.get('ok'):
+        errs = r.get('errors') or [_err('err.trg.init_steady', 'solve_failed')]
+        return {'ok': False, 'errors': errs, 'warnings': [],
+                'initial': {}, 'code': 'E_TRG_STEADY'}
+
+    cc2 = r.get('component_currents') or {}
+    cv = r.get('component_voltages') or {}
+    initial = {}
+    for c in storages:
+        cid = c['id']
+        if c.get('type') == 'C':
+            initial[cid] = _finite(cv.get(cid, 0.0), 12)
+        else:
+            initial[cid] = _finite(cc2.get(cid, 0.0), 12)
+    return {'ok': True, 'errors': [], 'warnings': [],
+            'initial': initial, 't_pre': _finite(t_pre, 12)}

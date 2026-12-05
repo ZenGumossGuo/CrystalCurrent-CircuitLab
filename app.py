@@ -19,7 +19,7 @@ from circuit_theorems import (
 )
 from circuit_ac import solve_ac
 from circuit_transient import solve_transient
-from circuit_transient_gen import solve_transient_gen
+from circuit_transient_gen import solve_transient_gen, compute_initial_steady
 from circuit_second_order import solve_second_order, impulse_response
 from circuit_ac_ext import (impedance_admittance, complex_power,
                             power_factor_correction, ac_max_power)
@@ -169,7 +169,34 @@ def api_transient_gen():
     res = solve_transient_gen(
         components, ground_node,
         data.get('t_end'), data.get('points', 500), data.get('h'),
-        data.get('initial'), data.get('observables'))
+        data.get('initial'), data.get('observables'), data.get('t_start', 0.0))
+    res['diagnostics'] = chk
+    warn = list(res.get('warnings') or [])
+    for w in (chk.get('warnings') or []):
+        if w not in warn:
+            warn.append(w)
+    res['warnings'] = warn
+    if chk['errors']:
+        res['ok'] = False
+        merged = list(chk['errors'])
+        for e in (res.get('errors') or []):
+            if e not in merged:
+                merged.append(e)
+        res['errors'] = merged
+    return jsonify(res)
+
+
+@app.route('/api/transient_init', methods=['POST'])
+def api_transient_init():
+    data = request.get_json(force=True, silent=True) or {}
+    components = data.get('components', [])
+    ground_node = data.get('ground_node', 'gnd')
+    if not isinstance(components, list):
+        return jsonify({'ok': False, 'initial': {},
+                        'errors': [_err('err.api.components_list')]})
+    chk = precheck(components, ground_node)
+    res = compute_initial_steady(components, ground_node, data.get('t_start', 0.0))
+    res.setdefault('initial', {})
     res['diagnostics'] = chk
     warn = list(res.get('warnings') or [])
     for w in (chk.get('warnings') or []):

@@ -2,6 +2,15 @@
 
 const $ = (id) => document.getElementById(id);
 
+// 兜底：任何带 data-fallback 的图片加载失败时切换到备用图（含静态占位图）
+document.addEventListener("error", function (e) {
+  const img = e.target;
+  if (img && img.tagName === "IMG" && img.getAttribute("data-fallback")) {
+    const alt = img.getAttribute("data-fallback");
+    if (alt && img.getAttribute("src") !== alt) img.setAttribute("src", alt);
+  }
+}, true);
+
 function fmt(v) {
   if (v == null || isNaN(v)) return "—";
   const a = Math.abs(v);
@@ -1898,6 +1907,7 @@ window.addEventListener("DOMContentLoaded", () => {
         ],
         meta: reportHeadText(r),
         image: r.img,
+        figure_missing: t("report.figure_missing"),
         figure_head: t("pdf.opt_figure"),
         figure_caption: t("report.figure"),
         nodes_head: t("results.nodes_head"),
@@ -2009,6 +2019,8 @@ window.addEventListener("DOMContentLoaded", () => {
   if (transSel) transSel.addEventListener("change", transInitHint);
   const transGenRunBtn = $("btn-transient-gen-run");
   if (transGenRunBtn) transGenRunBtn.addEventListener("click", runTransientGen);
+  const trgInitBtn = $("trg-init-steady");
+  if (trgInitBtn) trgInitBtn.addEventListener("click", applySteadyInitial);
   const trgAllBtn = $("trg-obs-all");
   if (trgAllBtn) trgAllBtn.addEventListener("click", () => {
     const boxes = Array.from(document.querySelectorAll("#trg-obs-list input[data-obs]"));
@@ -2501,7 +2513,8 @@ window.addEventListener("DOMContentLoaded", () => {
       g += '<line x1="' + px + '" y1="' + T + '" x2="' + px + '" y2="' + (H - B) + '" class="tr-grid dim"/>';
       if (k !== 5) g += '<text x="' + px + '" y="' + (H - B + 14) + '" class="tr-ax" text-anchor="middle">' + k + 'τ</text>';
     }
-    g += '<line x1="' + L + '" y1="' + Y(r.f_inf).toFixed(1) + '" x2="' + (W - R) + '" y2="' + Y(r.f_inf).toFixed(1) + '" class="tr-asym"/>';
+    const yInf = Math.min(H - B, Math.max(T, Y(r.f_inf)));
+    g += '<line x1="' + L + '" y1="' + yInf.toFixed(1) + '" x2="' + (W - R) + '" y2="' + yInf.toFixed(1) + '" class="tr-asym"/>';
     const pts = s.map(p => X(p.t).toFixed(1) + ',' + Y(p.y).toFixed(1)).join(' ');
     g += '<polyline points="' + pts + '" class="tr-curve"/>';
     for (const kp of (r.key_points || [])) {
@@ -3134,18 +3147,24 @@ window.addEventListener("DOMContentLoaded", () => {
     const all = r.series || [];
     if (ts.length < 2 || !all.length) return "";
     const W = 520, H = 240, L = 58, R = 58, T = 14, B = 28;
-    const tEnd = ts[ts.length - 1] || 1;
+    const tEnd = ts[ts.length - 1];
+    const tStart = ts[0];
+    const span = (tEnd - tStart) || 1;
     const gV = [], gA = [];
     for (const s of all) { (s.unit === "A" ? gA : gV).push(s); }
     const rv = gV.length ? trgRange(gV.reduce((acc, s) => acc.concat(s.values), [])) : null;
     const ra = gA.length ? trgRange(gA.reduce((acc, s) => acc.concat(s.values), [])) : null;
     const dual = !!rv && !!ra;
     const solo = rv || ra;
-    const X = t => L + (W - L - R) * Math.min(1, Math.max(0, t / tEnd));
+    const X = t => L + (W - L - R) * Math.min(1, Math.max(0, (t - tStart) / span));
     const yOf = range => v => T + (H - T - B) * (1 - (v - range.min) / (range.max - range.min));
     const Yv = rv ? yOf(rv) : null;
     const Ya = ra ? yOf(ra) : null;
     let g = '<svg class="tr-chart trg-chart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet">';
+    if (!dual && solo) {
+      g += '<text x="' + L + '" y="' + (T - 3) + '" class="tr-ax" text-anchor="middle">'
+        + (gV.length ? "u (V)" : "i (A)") + '</text>';
+    }
     for (let k = 0; k <= 4; k++) {
       const py = (T + (H - T - B) * k / 4).toFixed(1);
       g += '<line x1="' + L + '" y1="' + py + '" x2="' + (W - R) + '" y2="' + py + '" class="tr-grid"/>';
@@ -3173,7 +3192,7 @@ window.addEventListener("DOMContentLoaded", () => {
     });
     g += '<line x1="' + L + '" y1="' + (H - B) + '" x2="' + (W - R) + '" y2="' + (H - B) + '" class="tr-axis"/>';
     g += '<line x1="' + L + '" y1="' + T + '" x2="' + L + '" y2="' + (H - B) + '" class="tr-axis"/>';
-    g += '<text x="' + L + '" y="' + (H - B + 14) + '" class="tr-ax" text-anchor="middle">0</text>';
+    g += '<text x="' + L + '" y="' + (H - B + 14) + '" class="tr-ax" text-anchor="middle">' + (tStart === 0 ? "0" : fmtTime(tStart)) + '</text>';
     g += '<text x="' + (W - R) + '" y="' + (H - B + 14) + '" class="tr-ax" text-anchor="end">' + fmtTime(tEnd) + '</text>';
     g += '</svg>';
     return g;
@@ -3228,7 +3247,9 @@ window.addEventListener("DOMContentLoaded", () => {
       + trRow(t("trg.step_v"), fmtTime(r.step))
       + '</div>';
     html += '<div id="trg-legend-box">' + trgLegend(r) + '</div>';
-    html += '<div class="tr-chart-wrap trg-chart-wrap"><div id="trg-chart-box">' + trgChart(r) + '</div></div>';
+    html += '<div class="tr-chart-wrap trg-chart-wrap">'
+      + '<button type="button" class="trg-zoom-btn" id="trg-zoom-open" title="' + t("trg.zoom") + '">⤢</button>'
+      + '<div id="trg-chart-box">' + trgChart(r) + '</div></div>';
     if ((r.series || []).length > 12) {
       html += '<div class="hint-line" style="color:#ffce4a">' + t("trg.hint.many_curves") + '</div>';
     }
@@ -3246,6 +3267,510 @@ window.addEventListener("DOMContentLoaded", () => {
       if (trgHidden.has(k)) trgHidden.delete(k); else trgHidden.add(k);
       renderTrgChartOnly();
     });
+    const zb = $("trg-zoom-open");
+    if (zb) zb.addEventListener("click", openTrgZoom);
+  }
+
+  // ── 通用暂态：放大弹窗 ──
+  const TRG_BIG = { W: 1200, H: 520, L: 78, R: 78, T: 28, B: 48 };
+  let trgZoomState = null;
+
+  function trgBigRanges(r) {
+    const gV = [], gA = [];
+    for (const s of (r.series || [])) { (s.unit === "A" ? gA : gV).push(s); }
+    const cat = arr => arr.reduce((acc, s) => acc.concat(s.values || []), []);
+    const rv = gV.length ? trgRange(cat(gV)) : null;
+    const ra = gA.length ? trgRange(cat(gA)) : null;
+    return { gV: gV, gA: gA, rv: rv, ra: ra, dual: !!rv && !!ra, solo: rv || ra };
+  }
+
+  function trgChartBig(r) {
+    const W = TRG_BIG.W, H = TRG_BIG.H, L = TRG_BIG.L, R = TRG_BIG.R, T = TRG_BIG.T, B = TRG_BIG.B;
+    const ts = r.t || [];
+    const all = r.series || [];
+    if (ts.length < 2 || !all.length) return "";
+    const tEnd = ts[ts.length - 1];
+    const tStart = ts[0];
+    const span = (tEnd - tStart) || 1;
+    const rr = trgBigRanges(r);
+    const gV = rr.gV, rv = rr.rv, ra = rr.ra, dual = rr.dual, solo = rr.solo;
+    const X = x => L + (W - L - R) * Math.min(1, Math.max(0, (x - tStart) / span));
+    const yOf = range => v => T + (H - T - B) * (1 - (v - range.min) / (range.max - range.min));
+    const Yv = rv ? yOf(rv) : null;
+    const Ya = ra ? yOf(ra) : null;
+    let g = '<svg id="trg-zoom-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet">';
+    for (let k = 0; k <= 5; k++) {
+      const py = (T + (H - T - B) * k / 5).toFixed(1);
+      g += '<line x1="' + L + '" y1="' + py + '" x2="' + (W - R) + '" y2="' + py + '" class="tr-grid"/>';
+    }
+    for (let k = 0; k <= 5; k++) {
+      const frac = 1 - k / 5;
+      const py = (T + (H - T - B) * k / 5 + 4).toFixed(1);
+      if (dual) {
+        g += '<text x="' + (L - 8) + '" y="' + py + '" class="tr-ax" text-anchor="end" font-size="12">' + fmt(rv.min + (rv.max - rv.min) * frac) + '</text>';
+        g += '<text x="' + (W - R + 8) + '" y="' + py + '" class="tr-ax" text-anchor="start" font-size="12">' + fmt(ra.min + (ra.max - ra.min) * frac) + '</text>';
+      } else if (solo) {
+        g += '<text x="' + (L - 8) + '" y="' + py + '" class="tr-ax" text-anchor="end" font-size="12">' + fmt(solo.min + (solo.max - solo.min) * frac) + '</text>';
+      }
+    }
+    if (dual) {
+      g += '<text x="' + L + '" y="' + (T - 9) + '" class="tr-ax" text-anchor="middle" font-size="12">u (V)</text>';
+      g += '<text x="' + (W - R) + '" y="' + (T - 9) + '" class="tr-ax" text-anchor="middle" font-size="12">i (A)</text>';
+    } else if (solo) {
+      g += '<text x="' + L + '" y="' + (T - 9) + '" class="tr-ax" text-anchor="middle" font-size="12">' + (gV.length ? "u (V)" : "i (A)") + '</text>';
+    }
+    all.forEach((s, i) => {
+      if (trgHidden.has(s.key)) return;
+      const Y = dual ? (s.unit === "A" ? Ya : Yv) : (solo ? yOf(solo) : null);
+      if (!Y) return;
+      const pts = [];
+      for (let j = 0; j < ts.length; j++) {
+        const vv = s.values[j];
+        if (vv == null || !isFinite(vv)) continue;
+        pts.push(X(ts[j]).toFixed(1) + "," + Y(vv).toFixed(1));
+      }
+      if (pts.length < 2) return;
+      g += '<polyline points="' + pts.join(" ") + '" fill="none" stroke="' + trgColor(i) + '" stroke-width="2" stroke-linejoin="round"/>';
+    });
+    g += '<line x1="' + L + '" y1="' + (H - B) + '" x2="' + (W - R) + '" y2="' + (H - B) + '" class="tr-axis"/>';
+    g += '<line x1="' + L + '" y1="' + T + '" x2="' + L + '" y2="' + (H - B) + '" class="tr-axis"/>';
+    for (let k = 0; k <= 5; k++) {
+      const tx = (L + (W - L - R) * k / 5).toFixed(1);
+      g += '<text x="' + tx + '" y="' + (H - B + 20) + '" class="tr-ax" text-anchor="middle" font-size="12">' + fmt(tStart + span * k / 5) + '</text>';
+    }
+    g += '<text x="' + (W - R) + '" y="' + (H - B + 40) + '" class="tr-ax" text-anchor="end" font-size="12">t / s</text>';
+    g += '<line id="trg-zoom-vline" x1="0" y1="' + T + '" x2="0" y2="' + (H - B) + '" stroke="#a5e4ff" stroke-width="1.2" stroke-dasharray="4 3" style="display:none"/>';
+    all.forEach((s, i) => {
+      g += '<circle id="trg-zoom-dot-' + i + '" r="4.5" fill="' + trgColor(i) + '" stroke="#04101e" stroke-width="1.5" style="display:none"/>';
+    });
+    g += '</svg>';
+    return g;
+  }
+
+  function hideTrgZoomTip() {
+    const tip = $("trg-zoom-tip");
+    if (tip) tip.style.display = "none";
+    const vline = $("trg-zoom-vline");
+    if (vline) vline.style.display = "none";
+    const r = lastTrg;
+    if (r) (r.series || []).forEach((s, i) => {
+      const dot = $("trg-zoom-dot-" + i);
+      if (dot) dot.style.display = "none";
+    });
+  }
+
+  function onTrgZoomMove(ev) {
+    const st = trgZoomState;
+    if (!st) return;
+    const svg = ev.currentTarget;
+    const ctm = svg.getScreenCTM ? svg.getScreenCTM() : null;
+    if (!ctm) return;
+    const p = svg.createSVGPoint();
+    p.x = ev.clientX; p.y = ev.clientY;
+    const loc = p.matrixTransform(ctm.inverse());
+    if (loc.x < st.L || loc.x > st.W - st.R || loc.y < st.T || loc.y > st.H - st.B) { hideTrgZoomTip(); return; }
+    const t = Math.min(st.tEnd, Math.max(st.tStart, st.tStart + (loc.x - st.L) / (st.W - st.L - st.R) * st.span));
+    const ts = st.ts;
+    let lo = 0, hi = ts.length - 1;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (ts[mid] < t) lo = mid + 1; else hi = mid; }
+    if (lo > 0 && Math.abs(ts[lo - 1] - t) < Math.abs(ts[lo] - t)) lo--;
+    const idx = lo;
+    const x = st.X(ts[idx]);
+    const vline = $("trg-zoom-vline");
+    if (vline) { vline.setAttribute("x1", x); vline.setAttribute("x2", x); vline.style.display = ""; }
+    const all = st.r.series || [];
+    const rows = [];
+    all.forEach((s, i) => {
+      const dot = $("trg-zoom-dot-" + i);
+      const hidden = trgHidden.has(s.key);
+      const Y = st.dual ? (s.unit === "A" ? st.Ya : st.Yv) : (st.solo ? st.yOf(st.solo) : null);
+      const v = (s.values || [])[idx];
+      if (!hidden && dot && Y && v != null && isFinite(v)) {
+        dot.setAttribute("cx", x); dot.setAttribute("cy", Y(v));
+        dot.style.display = "";
+        rows.push({ i: i, label: s.label || s.key, unit: s.unit || "", v: v });
+      } else if (dot) {
+        dot.style.display = "none";
+      }
+    });
+    const tip = $("trg-zoom-tip");
+    if (!tip) return;
+    let h = '<div class="trg-tip-t">t = ' + fmtTime(ts[idx]) + '</div>';
+    for (const row of rows) {
+      h += '<div class="trg-tip-row"><i style="background:' + trgColor(row.i) + '"></i><span>'
+        + row.label + '</span><b>' + fmt(row.v) + ' ' + row.unit + '</b></div>';
+    }
+    tip.innerHTML = h;
+    tip.style.display = "block";
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    let left = ev.clientX + 16, top = ev.clientY + 16;
+    if (left + tw > vw - 8) left = ev.clientX - tw - 16;
+    if (top + th > vh - 8) top = ev.clientY - th - 16;
+    if (left < 8) left = 8;
+    if (top < 8) top = 8;
+    tip.style.left = left + "px";
+    tip.style.top = top + "px";
+  }
+
+  function renderTrgZoom() {
+    const r = lastTrg;
+    const box = $("trg-zoom-chart");
+    if (!r || !box) return;
+    const lb = $("trg-zoom-legend");
+    if (lb) {
+      lb.innerHTML = trgLegend(r);
+      if (!lb._trgBound) {
+        lb._trgBound = true;
+        lb.addEventListener("click", ev => {
+          const b = ev.target.closest(".trg-leg");
+          if (!b) return;
+          const k = b.getAttribute("data-key");
+          if (trgHidden.has(k)) trgHidden.delete(k); else trgHidden.add(k);
+          renderTrgZoom();
+          renderTrgChartOnly();
+        });
+      }
+    }
+    box.innerHTML = trgChartBig(r);
+    const svg = $("trg-zoom-svg");
+    if (!svg) return;
+    const ts = r.t || [];
+    const tEnd = ts[ts.length - 1];
+    const tStart = ts[0];
+    const span = (tEnd - tStart) || 1;
+    const W = TRG_BIG.W, H = TRG_BIG.H, L = TRG_BIG.L, R = TRG_BIG.R, T = TRG_BIG.T, B = TRG_BIG.B;
+    const rr = trgBigRanges(r);
+    const X = x => L + (W - L - R) * Math.min(1, Math.max(0, (x - tStart) / span));
+    const yOf = range => v => T + (H - T - B) * (1 - (v - range.min) / (range.max - range.min));
+    trgZoomState = { r: r, ts: ts, tStart: tStart, tEnd: tEnd, span: span, W: W, H: H, L: L, R: R, T: T, B: B,
+      rv: rr.rv, ra: rr.ra, dual: rr.dual, solo: rr.solo, X: X, yOf: yOf,
+      Yv: rr.rv ? yOf(rr.rv) : null, Ya: rr.ra ? yOf(rr.ra) : null };
+    svg.addEventListener("mousemove", onTrgZoomMove);
+    svg.addEventListener("mouseleave", hideTrgZoomTip);
+  }
+
+  function openTrgZoom() {
+    if (!lastTrg) return;
+    const ov = $("trg-zoom-overlay");
+    if (!ov) return;
+    const btn = $("trg-zoom-close");
+    if (btn) btn.onclick = closeTrgZoom;
+    ov.onclick = ev => { if (ev.target === ov) closeTrgZoom(); };
+    if (!ov._trgEsc) {
+      ov._trgEsc = true;
+      document.addEventListener("keydown", ev => {
+        if (ev.key === "Escape" && ov.style.display !== "none") closeTrgZoom();
+      });
+    }
+    ov.style.display = "flex";
+    trgZoomCircuitShot();
+    renderTrgZoom();
+    renderTrgFitList();
+  }
+
+  function closeTrgZoom() {
+    const ov = $("trg-zoom-overlay");
+    if (ov) ov.style.display = "none";
+    hideTrgZoomTip();
+  }
+
+  // ── 放大弹窗：左侧电路快照 ──
+  function trgZoomCircuitShot() {
+    const src = $("circuit-canvas");
+    const box = $("trg-zoom-circuit");
+    if (!box) return;
+    if (!src || !src.width || !src.height) { box.innerHTML = ""; return; }
+    const maxW = 560;
+    const k = Math.min(1, maxW / src.width);
+    const w = Math.max(1, Math.round(src.width * k));
+    const h = Math.max(1, Math.round(src.height * k));
+    const tmp = document.createElement("canvas");
+    tmp.width = w; tmp.height = h;
+    tmp.getContext("2d").drawImage(src, 0, 0, w, h);
+    let url = "";
+    try { url = tmp.toDataURL("image/png"); } catch (e) { url = ""; }
+    box.innerHTML = url ? '<img alt="" src="' + url + '">' : "";
+  }
+
+  // ── 放大弹窗：曲线拟合（一阶指数优先，残差大回退多项式） ──
+  function _trgEsc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, ch => (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+  }
+  function _trgTexEsc(s) {
+    return String(s == null ? "" : s).replace(/[\\{}$&#%_^~]/g, ch => "\\" + ch);
+  }
+  function _trgNum(v, n) {
+    n = n || 3;
+    if (!isFinite(v)) return "0";
+    if (v === 0) return "0";
+    const a = Math.abs(v);
+    if (a >= 1e-3 && a < 1e4) {
+      let s = v.toPrecision(n);
+      if (s.indexOf("e") >= 0) s = v.toFixed(Math.max(0, n - 1 - Math.floor(Math.log10(a))));
+      s = s.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+      return s === "-0" ? "0" : s;
+    }
+    const ex = Math.floor(Math.log10(a));
+    const mant = v / Math.pow(10, ex);
+    const ms = _trgNum(mant, n).replace(/^-/, "");
+    return (v < 0 ? "-" : "") + ms + "\\times 10^{" + ex + "}";
+  }
+  function _trgRms(ys, pred) {
+    let s = 0;
+    for (let k = 0; k < ys.length; k++) { const d = pred(k) - ys[k]; s += d * d; }
+    return Math.sqrt(s / ys.length);
+  }
+  function _trgSolve(A, b) {
+    const n = b.length;
+    const M = A.map((row, i) => row.concat([b[i]]));
+    for (let col = 0; col < n; col++) {
+      let piv = col;
+      for (let r = col + 1; r < n; r++) if (Math.abs(M[r][col]) > Math.abs(M[piv][col])) piv = r;
+      if (Math.abs(M[piv][col]) < 1e-14) return null;
+      if (piv !== col) { const t = M[piv]; M[piv] = M[col]; M[col] = t; }
+      const d = M[col][col];
+      for (let c2 = col; c2 <= n; c2++) M[col][c2] /= d;
+      for (let r = 0; r < n; r++) {
+        if (r === col) continue;
+        const f = M[r][col];
+        if (!f) continue;
+        for (let c2 = col; c2 <= n; c2++) M[r][c2] -= f * M[col][c2];
+      }
+    }
+    return M.map(row => row[n]);
+  }
+  function _trgPolyfitY(u, ys, deg) {
+    const n = deg + 1;
+    if (u.length < n + 1) return null;
+    const A = [], b = new Array(n).fill(0);
+    for (let i = 0; i < n; i++) A.push(new Array(n).fill(0));
+    for (let k = 0; k < u.length; k++) {
+      const pw = [1];
+      for (let p = 1; p < 2 * n - 1; p++) pw[p] = pw[p - 1] * u[k];
+      for (let i = 0; i < n; i++) {
+        b[i] += pw[i] * ys[k];
+        for (let j = 0; j < n; j++) A[i][j] += pw[i + j];
+      }
+    }
+    return _trgSolve(A, b);
+  }
+  function _trgExpFitAt(ts, ys, B, amp0, span) {
+    const n = ts.length;
+    const t0 = ts[0];
+    const zs = ys.map(v => v - B);
+    let sgn = 0, absmax = 0;
+    for (const z of zs) if (Math.abs(z) > absmax) { absmax = Math.abs(z); sgn = Math.sign(z); }
+    if (!absmax || !sgn) return null;
+    const tol = absmax * 1e-6;
+    const soft = absmax * 0.15;
+    // 用相对时间 x=t-t0 做对数线性回归，避免 t0 较大时 exp(截距) 数值爆炸
+    const xs = [], ls = [];
+    for (let k = 0; k < n; k++) {
+      const z = zs[k];
+      if (Math.abs(z) <= tol) continue;
+      if (z * sgn <= 0) {
+        // 尾部残留/轻微过冲造成的反号点按噪声跳过；明显反号说明不是单指数
+        if (Math.abs(z) <= soft) continue;
+        return null;
+      }
+      xs.push(ts[k] - t0); ls.push(Math.log(Math.abs(z)));
+    }
+    if (xs.length < 3) return null;
+    const m = xs.length;
+    let sx = 0, sy = 0, sxx = 0, sxy = 0;
+    for (let k = 0; k < m; k++) { sx += xs[k]; sy += ls[k]; sxx += xs[k] * xs[k]; sxy += xs[k] * ls[k]; }
+    const den = m * sxx - sx * sx;
+    if (Math.abs(den) < 1e-18) return null;
+    const slope = (m * sxy - sx * sy) / den;
+    const inter = (sy - slope * sx) / m;
+    if (!(slope < 0) || !isFinite(slope)) return null;
+    const tau = -1 / slope;
+    if (!isFinite(tau) || tau <= 0 || tau > 5 * span) return null;
+    const A = sgn * Math.exp(inter);
+    if (!isFinite(A) || Math.abs(A) > 5 * amp0) return null;
+    // 有效点必须覆盖足够长的时间段，避免只用尾部一小段外推出病态 A/τ
+    if (xs[xs.length - 1] - xs[0] < 0.3 * span) return null;
+    const rms = _trgRms(ys, k => A * Math.exp(-(ts[k] - t0) / tau) + B);
+    return { A: A, tau: tau, B: B, rms: rms, t0: t0 };
+  }
+  function _trgExpFit(ts, ys) {
+    const n = ts.length;
+    if (n < 4) return null;
+    let ymin = Infinity, ymax = -Infinity;
+    for (let k = 0; k < n; k++) {
+      const v = ys[k];
+      if (v < ymin) ymin = v;
+      if (v > ymax) ymax = v;
+    }
+    const amp0 = ymax - ymin;
+    if (!(amp0 > 0)) return null;
+    const tail = Math.max(2, Math.round(n * 0.15));
+    let bt = 0;
+    for (let k = n - tail; k < n; k++) bt += ys[k];
+    bt /= tail;
+    // 尾均值可能因衰减未结束而偏高；在 [最小值-10%幅值, 尾均值+10%幅值] 内搜索稳态 B，取残差最小
+    const span = (ts[n - 1] - ts[0]) || 1;
+    const lo = ymin - 0.1 * amp0, hi = bt + 0.1 * amp0;
+    const NB = 40;
+    let best = null;
+    for (let i = 0; i <= NB; i++) {
+      const B = lo + (hi - lo) * i / NB;
+      const r = _trgExpFitAt(ts, ys, B, amp0, span);
+      if (r && (!best || r.rms < best.rms)) best = r;
+    }
+    // 显式补一个 B=0 候选：纯放电/充电曲线常精确收敛到 0，网格未必命中
+    if (lo <= 0 && hi >= 0) {
+      const r0 = _trgExpFitAt(ts, ys, 0, amp0, span);
+      if (r0 && (!best || r0.rms < best.rms)) best = r0;
+    }
+    return best;
+  }
+  function _trgFitSeries(ts, ys) {
+    const T = [], Y = [];
+    for (let k = 0; k < ts.length; k++) {
+      const v = ys[k];
+      if (v == null || !isFinite(v) || !isFinite(ts[k])) continue;
+      T.push(ts[k]); Y.push(v);
+    }
+    if (T.length < 4) return { ok: false };
+    const ampRaw = Math.max.apply(null, Y) - Math.min.apply(null, Y);
+    const amp = ampRaw > 0 ? ampRaw : (Math.abs(Y[0]) || 1);
+    const e = _trgExpFit(T, Y);
+    if (e && e.rms / amp <= 0.08) {
+      return { ok: true, type: "exp", A: e.A, tau: e.tau, B: e.B, t0: e.t0, norm: e.rms / amp };
+    }
+    const tEnd = T[T.length - 1];
+    const tStart = T[0];
+    const span = (tEnd - tStart) || 1;
+    const u = T.map(t => (t - tStart) / span);
+    let best = null;
+    for (const deg of [3, 4, 5]) {
+      if (T.length < deg + 3) continue;
+      const c = _trgPolyfitY(u, Y, deg);
+      if (!c) continue;
+      const rms = _trgRms(Y, k => { let s = 0, p = 1; for (let j = 0; j < c.length; j++) { s += c[j] * p; p *= u[k]; } return s; });
+      if (!best || rms < best.rms) best = { c: c, deg: deg, rms: rms };
+    }
+    if (best) return { ok: true, type: "poly", coeffs: best.c, deg: best.deg, tEnd: tEnd, tStart: tStart, span: span, norm: best.rms / amp };
+    if (e) return { ok: true, type: "exp", A: e.A, tau: e.tau, B: e.B, t0: e.t0, norm: e.rms / amp };
+    return { ok: false };
+  }
+  function _trgFitLatex(f, s) {
+    const name = "\\text{" + _trgTexEsc(s.label || s.key) + "}";
+    const unit = s.unit === "A" ? "\\,\\mathrm{A}" : (s.unit === "V" ? "\\,\\mathrm{V}" : "");
+    if (f.type === "exp") {
+      const a = f.A, B = f.B;
+      const t0 = (f.t0 == null) ? 0 : f.t0;
+      const earg = Math.abs(t0) > 1e-12
+        ? "-\\frac{t - (" + _trgNum(t0) + ")}{" + _trgNum(f.tau) + "}"
+        : "-\\frac{t}{" + _trgNum(f.tau) + "}";
+      let rhs = (a < 0 ? "-" : "") + _trgNum(Math.abs(a)) + "\\,\\mathrm{e}^{" + earg + "}";
+      if (Math.abs(B) > 1e-12 * (Math.abs(a) || 1)) {
+        rhs += (B < 0 ? " - " : " + ") + _trgNum(Math.abs(B));
+      }
+      return name + "(t) = " + rhs + unit;
+    }
+    let rhs = "";
+    for (let k = 0; k < f.coeffs.length; k++) {
+      const c = f.coeffs[k];
+      if (!isFinite(c) || Math.abs(c) < 1e-12) continue;
+      let term;
+      if (k === 0) term = _trgNum(Math.abs(c));
+      else if (k === 1) term = _trgNum(Math.abs(c)) + "\\,u";
+      else term = _trgNum(Math.abs(c)) + "\\,u^{" + k + "}";
+      if (!rhs) rhs = (c < 0 ? "-" : "") + term;
+      else rhs += (c < 0 ? " - " : " + ") + term;
+    }
+    if (!rhs) rhs = "0";
+    const uexpr = Math.abs(f.tStart) > 1e-12
+      ? "\\frac{t - (" + _trgNum(f.tStart) + ")}{" + _trgNum(f.span) + "}"
+      : "\\frac{t}{" + _trgNum(f.span) + "}";
+    return name + "(t) = " + rhs + unit + ",\\quad u = " + uexpr;
+  }
+  function renderTrgFitList() {
+    const r = lastTrg;
+    const box = $("trg-zoom-fit-list");
+    if (!r || !box) return;
+    const series = r.series || [];
+    if (!series.length) {
+      box.innerHTML = '<div class="trg-fit-eq placeholder2">' + _trgEsc(t("trg.fit_empty")) + '</div>';
+      return;
+    }
+    box.innerHTML = series.map((s, i) =>
+      '<div class="trg-fit-item" data-i="' + i + '">'
+        + '<button type="button" class="trg-fit-head" data-i="' + i + '">'
+        + '<i style="background:' + trgColor(i) + '"></i>'
+        + '<span class="trg-fit-name">' + _trgEsc(s.label || s.key) + '</span>'
+        + '<span class="trg-fit-badge" data-i="' + i + '">' + _trgEsc(t("trg.fit_click")) + '</span>'
+        + '</button>'
+        + '<div class="trg-fit-eq" id="trg-fit-eq-' + i + '" style="display:none"></div>'
+        + '</div>').join("");
+    if (!box._trgFitBound) {
+      box._trgFitBound = true;
+      box.addEventListener("click", ev => {
+        const btn = ev.target.closest(".trg-fit-head");
+        if (!btn) return;
+        expandTrgFit(Number(btn.getAttribute("data-i")));
+      });
+    }
+  }
+  function expandTrgFit(i) {
+    const r = lastTrg;
+    if (!r) return;
+    const eq = $("trg-fit-eq-" + i);
+    if (!eq) return;
+    if (eq.style.display !== "none") { eq.style.display = "none"; return; }
+    const s = (r.series || [])[i];
+    if (!s) return;
+    const cache = (r._trgFit || (r._trgFit = {}));
+    let f = cache[s.key];
+    if (!f) { f = _trgFitSeries(r.t || [], s.values || []); cache[s.key] = f; }
+    const badge = document.querySelector('.trg-fit-badge[data-i="' + i + '"]');
+    if (!f || !f.ok) {
+      eq.innerHTML = '<span class="placeholder2">' + _trgEsc(t("trg.fit_fail")) + '</span>';
+      if (badge) badge.textContent = "—";
+    } else {
+      eq.innerHTML = "$$" + _trgFitLatex(f, s) + "$$";
+      if (badge) badge.textContent = t(f.type === "exp" ? "trg.fit_exp" : "trg.fit_poly");
+    }
+    eq.style.display = "";
+    if (window.MathJax && MathJax.typesetPromise) {
+      MathJax.typesetClear && MathJax.typesetClear([eq]);
+      MathJax.typesetPromise([eq]).catch(() => {});
+    }
+  }
+
+  async function applySteadyInitial() {
+    const initBox = $("trg-initial-list");
+    if (!initBox) return;
+    const data = cc.getCircuitData();
+    if (!data.components.length) { notifyEmptyCircuit(); return; }
+    const tStart = Number(($("trg-tstart") || {}).value);
+    const btn = $("trg-init-steady");
+    if (btn) btn.disabled = true;
+    try {
+      const r = await apiPost("/api/transient_init", {
+        components: data.components,
+        ground_node: data.ground_node,
+        t_start: isFinite(tStart) ? tStart : 0
+      });
+      if (!r || !r.ok) {
+        setStatus(i18nMsg((r && r.errors && r.errors[0]) || t("trg.fail")), "err");
+        return;
+      }
+      const init = r.initial || {};
+      initBox.querySelectorAll("input[data-cid]").forEach(inp => {
+        const cid = inp.getAttribute("data-cid");
+        if (init[cid] != null && isFinite(init[cid])) inp.value = fmt(init[cid]);
+      });
+      setStatus(t("trg.init_ok"), "ok");
+    } catch (e) {
+      setStatus(t("status.network_error"), "err");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   }
 
   async function runTransientGen() {
@@ -3254,10 +3779,16 @@ window.addEventListener("DOMContentLoaded", () => {
     const el = $("result-transient-gen");
     if (!data.components.length) { notifyEmptyCircuit(); return; }
     const tEnd = Number($("trg-tend").value);
+    const tStart = Number($("trg-tstart").value);
     const points = Number($("trg-points").value);
     if (!(tEnd > 0)) {
       el.innerHTML = '<div class="err-line">✕ ' + t("trg.err_tend") + '</div>';
       setStatus(t("trg.err_tend"), "err");
+      return;
+    }
+    if (!isFinite(tStart) || !(tStart < tEnd)) {
+      el.innerHTML = '<div class="err-line">✕ ' + t("trg.err_tstart") + '</div>';
+      setStatus(t("trg.err_tstart"), "err");
       return;
     }
     const initial = {};
@@ -3276,6 +3807,7 @@ window.addEventListener("DOMContentLoaded", () => {
         components: data.components,
         ground_node: data.ground_node,
         t_end: tEnd,
+        t_start: tStart,
         points: points,
         initial: initial,
         observables: observables

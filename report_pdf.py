@@ -381,9 +381,13 @@ def _image(b64, max_w, max_h):
             pw, ph = im.size
         if not pw or not ph:
             return None
-        scale = min(max_w / pw, max_h / ph, 1.0)
-        return Image(io.BytesIO(raw), width=pw * scale, height=ph * scale)
+        # 显式按 96 DPI 将像素尺寸换算为 pt，避免依赖导出倍数的隐式抵消
+        w_pt = pw * 72.0 / 96.0
+        h_pt = ph * 72.0 / 96.0
+        scale = min(max_w / w_pt, max_h / h_pt, 1.0)
+        return Image(io.BytesIO(raw), width=w_pt * scale, height=h_pt * scale)
     except Exception:
+        # 解码失败返回 None，由调用处输出可见提示，避免静默缺图
         return None
 
 
@@ -793,6 +797,9 @@ def build_report_pdf(payload):
         story.append(big_qr)
         story.append(Spacer(1, 10))
         story.append(Paragraph(_esc(p.get("qr_hint") or "扫码可在 App 中打开本电路"), st_csub))
+    elif p.get("qr_text"):
+        story.append(Paragraph(_esc(p.get("qr_missing") or "二维码未能生成"), st_csub))
+        story.append(Spacer(1, 10))
     story.append(Spacer(1, 34))
 
     info_body = []
@@ -950,6 +957,9 @@ def build_report_pdf(payload):
                 box,
                 Paragraph(_esc(p.get("figure_caption") or "图 1　电路原理图"), st_caption),
             ]))
+        elif p.get("image"):
+            story.extend(sec_head(p.get("figure_head") or "电路原理图"))
+            story.append(Paragraph(_esc(p.get("figure_missing") or "电路图未能插入（图像数据无效）"), st_note))
 
     nodes = p.get("nodes") or []
     if want("nodes") and nodes:

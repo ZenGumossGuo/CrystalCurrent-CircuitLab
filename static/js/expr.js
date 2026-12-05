@@ -370,7 +370,7 @@
       if (t1v !== null && t1v <= t0) fail("E_EXPR_SEGMENT", "em.seg_order", i + 1);
       return { t0: t0, t1: t1v, expr: compileExpr(p.expr, plist) };
     });
-    if (segs[0].t0 !== 0) fail("E_EXPR_SEGMENT", "em.seg_first_zero");
+    if (segs[0].t0 > 0) fail("E_EXPR_SEGMENT", "em.seg_first_zero");
     for (var i = 0; i < segs.length - 1; i++) {
       var a = segs[i].t1;
       if (a === null || !isClose(a, segs[i + 1].t0)) {

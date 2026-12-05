@@ -16,10 +16,10 @@
   <script>
     window.MathJax = {
       tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
-      svg: { fontCache: 'global' }
+      chtml: { fontURL: '/static/vendor/mathjax/output/chtml/fonts/woff-v2' }
     };
   </script>
-  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+  <script src="/static/vendor/mathjax/tex-mml-chtml.js" async></script>
 </head>
 <body data-version="{{ version }}">
   <div id="app">
@@ -128,7 +128,7 @@
             <div id="result-empty" class="result-empty">
               <picture>
                 <source media="(max-width: 640px)" srcset="/static/img/mascot_empty_440.webp">
-                <img src="/static/img/mascot_empty.webp" alt="">
+                <img src="/static/img/mascot_empty.png" alt="" data-fallback="/static/img/mascot_empty.png">
               </picture>
             </div>
             <div id="result-summary" class="result-block">
@@ -185,11 +185,14 @@
             <div class="sub-head" data-i18n="results.trg_head">通用暂态 / TRANSIENT (GENERAL)</div>
             <div class="result-block">
               <div class="scan-row">
+                <input id="trg-tstart" class="scan-input" value="0" data-i18n-ph="trg.tstart" placeholder="起始时间 t_start / s">
                 <input id="trg-tend" class="scan-input" value="0.005" data-i18n-ph="trg.tend" placeholder="终止时间 t_end / s">
                 <input id="trg-points" class="scan-input" value="500" data-i18n-ph="trg.points" placeholder="点数">
                 <button id="btn-transient-gen-run" class="primary-btn" data-i18n="trg.run">分析</button>
               </div>
-              <div class="query-line trg-ph"><span data-i18n="trg.initial">初始条件</span></div>
+              <div class="query-line trg-ph"><span data-i18n="trg.initial">初始条件</span>
+                <button id="trg-init-steady" type="button" data-i18n="trg.init_steady" data-i18n-title="trg.init_tip" title="按 t_start 前一瞬的稳态自动填入">由稳态计算</button>
+              </div>
               <div id="trg-initial-list" class="trg-init-list"></div>
               <div class="query-line trg-ph">
                 <span data-i18n="trg.observables">观测量</span>
@@ -343,7 +346,7 @@
   </div>
 
   <div id="calc-wait" class="calc-wait">
-    <img src="/static/img/mascot_calc.webp" alt="">
+    <img src="/static/img/mascot_calc.png" alt="" data-fallback="/static/img/mascot_calc.png">
     <div class="calc-wait-text" id="calc-wait-text"></div>
   </div>
 
@@ -354,6 +357,34 @@
         <button id="modal-close" class="modal-close">✕</button>
       </div>
       <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="trg-zoom-overlay" class="modal-overlay trg-zoom-overlay" style="display:none">
+    <div id="trg-zoom-dialog" class="modal-dialog trg-zoom-dialog">
+      <div class="modal-head">
+        <span class="trg-zoom-title" data-i18n="trg.zoom">放大</span>
+        <button id="trg-zoom-close" class="modal-close" data-i18n-title="trg.zoom_close" title="关闭">✕</button>
+      </div>
+      <div class="trg-zoom-main">
+        <div class="trg-zoom-left">
+          <div class="trg-zoom-sec" data-i18n="trg.zoom_circuit">电路</div>
+          <div id="trg-zoom-circuit" class="trg-zoom-circuit"></div>
+        </div>
+        <div class="trg-zoom-right">
+          <div class="trg-zoom-top">
+            <div id="trg-zoom-legend" class="trg-zoom-legend"></div>
+            <div class="trg-zoom-body">
+              <div id="trg-zoom-chart"></div>
+            </div>
+          </div>
+          <div class="trg-zoom-fit">
+            <div class="trg-zoom-sec" data-i18n="trg.zoom_fit">拟合函数</div>
+            <div id="trg-zoom-fit-list" class="trg-zoom-fit-list"></div>
+          </div>
+        </div>
+      </div>
+      <div id="trg-zoom-tip" class="trg-zoom-tip" style="display:none"></div>
     </div>
   </div>
 

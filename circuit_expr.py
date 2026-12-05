@@ -282,7 +282,7 @@ def compile_piecewise(pieces, params=None):
             raise EvalError('E_EXPR_SEGMENT', 'em.seg_order', i + 1)
         f = compile_expr(p.get('expr'), plist)
         segs.append({'t0': t0, 't1': t1v, 'expr': f})
-    if segs[0]['t0'] != 0.0:
+    if segs[0]['t0'] > 0.0:
         raise EvalError('E_EXPR_SEGMENT', 'em.seg_first_zero')
     for i in range(len(segs) - 1):
         a = segs[i]['t1']

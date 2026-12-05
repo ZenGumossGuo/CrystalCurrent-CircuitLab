@@ -55,8 +55,53 @@ function defaultSrcVar(type) {
   return type === "I" ? { min: -1, max: 1, step: 0.001 } : { min: -20, max: 20, step: 0.1 };
 }
 
+// 兼容鸿蒙版扁平函数字段（func_kind/func_expr/func_params/func_pieces）→ func 对象
+function liftFlatFunc(c) {
+  if (c.func && typeof c.func === "object") return c;
+  if (c.func_kind === undefined && c.func_expr === undefined && c.func_pieces === undefined) return c;
+  const kind = (c.func_kind === "piecewise") ? "piecewise" : "expr";
+  const params = {};
+  if (typeof c.func_params === "string" && c.func_params.trim() !== "") {
+    for (const seg of c.func_params.split(";")) {
+      const s = seg.trim();
+      if (s === "") continue;
+      const eq = s.indexOf("=");
+      if (eq <= 0) continue;
+      const k = s.slice(0, eq).trim();
+      const v = Number(s.slice(eq + 1).trim());
+      if (k !== "" && Number.isFinite(v)) params[k] = v;
+    }
+  }
+  const func = { kind: kind, params: params };
+  if (kind === "piecewise") {
+    const pieces = [];
+    if (typeof c.func_pieces === "string") {
+      for (const seg of c.func_pieces.split(";")) {
+        const s = seg.trim();
+        if (s === "") continue;
+        const f = s.split("|");
+        if (f.length < 3) continue;
+        const t0 = Number(f[0].trim());
+        const t1txt = f[1].trim();
+        const expr = f[2].trim();
+        if (!Number.isFinite(t0) || expr === "") continue;
+        const p = { t0: t0, expr: expr };
+        if (t1txt !== "") p.t1 = Number(t1txt);
+        pieces.push(p);
+      }
+    }
+    if (!pieces.length) pieces.push({ t0: 0, expr: String(c.value != null ? c.value : 0) });
+    func.pieces = pieces;
+  } else {
+    func.expr = String(c.func_expr != null ? c.func_expr : (c.value != null ? c.value : 0));
+  }
+  c.func = func;
+  return c;
+}
+
 // 归一化可变源字段：mode 缺省 const；manual 补齐 var；func 缺定义回落 const
 function normalizeSrc(c) {
+  liftFlatFunc(c);
   if (c.mode !== "manual" && c.mode !== "func") c.mode = "const";
   if (c.mode === "func" && (!c.func || typeof c.func !== "object")) c.mode = "const";
   const v = Number(c.value);
@@ -81,6 +126,7 @@ const SWITCH_TYPES = ["SW1", "SW2"];
 function isSwitchType(type) { return type === "SW1" || type === "SW2"; }
 function defaultSwitchFunc() { return { kind: "expr", expr: "1", params: {} }; }
 function normalizeSwitch(c) {
+  liftFlatFunc(c);
   if (!c.func || typeof c.func !== "object") c.func = defaultSwitchFunc();
   c.mode = "func";
   if (c.type === "SW2" && (!c.clen || c.clen < 2)) c.clen = 2;
@@ -281,9 +327,11 @@ class CircuitCanvas {
 
   resize() {
     const r = this.canvas.getBoundingClientRect();
-    this.canvas.width = r.width * this.dpr;
-    this.canvas.height = r.height * this.dpr;
-    this.w = r.width; this.h = r.height;
+    this.dpr = window.devicePixelRatio || 1;
+    const w = Math.round(r.width), h = Math.round(r.height);
+    this.canvas.width = Math.round(w * this.dpr);
+    this.canvas.height = Math.round(h * this.dpr);
+    this.w = w; this.h = h;
     this.render();
   }
 
